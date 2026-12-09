@@ -42,7 +42,7 @@ public sealed class CareRecordCommands(IDbContextOutbox<CareRecordDb> outbox, Ti
 
         var enrolment = patient.Enrol(programme, tier, clock.GetUtcNow());
         Db.Enrolments.Add(enrolment);
-        await outbox.PublishAsync(new PatientEnrolled(patientId, enrolment.Id, programme, tier));
+        await outbox.PublishAsync(new PatientEnrolled(patientId, enrolment.Id, programme, tier, enrolment.EnrolledAt));
         await outbox.SaveChangesAndFlushMessagesAsync(cancellationToken);
         return enrolment;
     }

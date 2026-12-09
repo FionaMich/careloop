@@ -16,7 +16,7 @@ public sealed record PatientRegistered(Guid PatientId) : IntegrationEvent
 }
 
 [MessageIdentity("PatientEnrolled.v1")]
-public sealed record PatientEnrolled(Guid PatientId, Guid EnrolmentId, Programme Programme, Tier Tier) : IntegrationEvent
+public sealed record PatientEnrolled(Guid PatientId, Guid EnrolmentId, Programme Programme, Tier Tier, DateTimeOffset EnrolledAt) : IntegrationEvent
 {
     public override int Version => 1;
 
