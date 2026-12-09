@@ -52,7 +52,8 @@ public sealed class PlatformTests(IntegrationFixture fixture)
         var ct = TestContext.Current.CancellationToken;
         var @event = new ProbeEvent(Guid.NewGuid());
         var before = (fixture.Probe.Delivered, fixture.Probe.Applied);
-        var bus = fixture.App.Services.GetRequiredService<IMessageBus>();
+        using var scope = fixture.App.Services.CreateScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
 
         await bus.PublishAsync(@event);
         await bus.PublishAsync(@event);

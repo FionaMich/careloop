@@ -28,7 +28,7 @@ public static class CareRecordApi
     private static async Task<Results<Created<PatientResponse>, ValidationProblem>> Register(
         RegisterPatientRequest request, CareRecordCommands commands, TimeProvider clock, ILogger<CareRecordCommands> logger, CancellationToken ct)
     {
-        if (!request.TryParse(clock.GetUtcNow(), out var command, out var errors))
+        if (!request.TryToCommand(clock.GetUtcNow(), out var command, out var errors))
         {
             return TypedResults.ValidationProblem(errors);
         }
@@ -89,7 +89,7 @@ public static class CareRecordApi
     private static async Task<Results<Created<MedicineResponse>, NotFound, ValidationProblem>> Prescribe(
         Guid id, PrescribeRequest request, CareRecordCommands commands, CancellationToken ct)
     {
-        if (!request.TryParse(out var command, out var errors))
+        if (!request.TryToCommand(out var command, out var errors))
         {
             return TypedResults.ValidationProblem(errors);
         }
@@ -106,7 +106,8 @@ public sealed record RegisterPatientRequest(string? Mrn, string? GivenName, stri
     private const int MaxNameLength = 100;
     private static readonly DateOnly Earliest = new(1900, 1, 1);
 
-    public bool TryParse(DateTimeOffset now, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out NewPatient? command, out Dictionary<string, string[]> errors)
+    // Named TryToCommand on purpose: minimal APIs treat a method called TryParse as a route-binding hook.
+    public bool TryToCommand(DateTimeOffset now, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out NewPatient? command, out Dictionary<string, string[]> errors)
     {
         errors = [];
         var today = DateOnly.FromDateTime(now.UtcDateTime);
@@ -141,7 +142,7 @@ public sealed record EnrolRequest(Programme? Programme, Tier? Tier);
 
 public sealed record PrescribeRequest(string? Name, string? Dose, ScheduleKind? Schedule, TimeOnly[]? TimesOfDay)
 {
-    public bool TryParse([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out NewMedicine? command, out Dictionary<string, string[]> errors)
+    public bool TryToCommand([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out NewMedicine? command, out Dictionary<string, string[]> errors)
     {
         errors = [];
         var name = Name?.Trim();
