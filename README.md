@@ -17,6 +17,21 @@ Chronic care between visits, for a fictional US health system connected to Epic.
 
 Status: day 1 of a three-day MVP build (9 December 2026). The sections below describe the whole design; "How this was built" says what exists today.
 
+## Platforms and accounts, and what CareLoop builds on each
+
+| Platform | What it is | What CareLoop builds there | Why this one |
+| --- | --- | --- | --- |
+| Microsoft Azure | Microsoft's cloud. CareLoop uses one tenant (identity directory) and one subscription (billing boundary) in Central US | AKS cluster for the services, PostgreSQL Flexible Server (one server, a database per service), Service Bus for events, Container Registry for signed images, Key Vault for secrets, Log Analytics and Application Insights for telemetry, a monthly budget with alerts | The C# and Azure pairing healthcare employers ask for; Entra ID, Power Platform and Foundry live in the same cloud |
+| GitHub | Source control, issues, Actions, releases | The repository, one milestone per phase, tickets as issues, CI (guards, build, tests, edge-case table, image scans), the plan and deploy workflows that reach Azure through OIDC with no stored keys, releases with demo videos | GitOps: a merged pull request is the only path to the cluster |
+| Epic on FHIR (open.epic) | Epic's developer programme: a sandbox Epic instance, FHIR R4 APIs, SMART on FHIR app registration, CDS Hooks and test patients | The `CareLoop Clinician` SMART on FHIR app (public client with PKCE), which launches inside the clinician's Epic chart, reads the patient's problems, medications, vitals, labs, allergies, care plan, encounters, goals and referrals, and shows CareLoop's between-visit picture; CDS Hooks cards for care gaps; later, an MCP server wrapping the same reads for CareLoop's agents | Epic is the record system of most large US health systems; a product that cannot live inside Epic does not get used |
+| Anthropic (Claude API) | Hosted Claude models | The patient assistant and the lab agents' language steps, every call behind a safety gate and a call card, `inference_geo: "us"` so processing stays in the US | One provider for laptop and cloud; strong instruction following for cited, refuse-when-unsure answers |
+| LangSmith | Tracing and evaluation for agents | Traces of every agent run with identifiers masked, golden-set datasets, experiments before each release, online evaluators on sampled runs | Evaluation gates the release; traces answer "why did it say that" |
+| Microsoft Power Platform | Low-code apps and automation on Dataverse | The care-team worklist and referral desk as a model-driven app, approvals through Power Automate, data loss prevention policies | Clinicians and care coordinators already work in it; the staff app ships in hours, not weeks |
+| Expo (React Native) | Build and distribution service for React Native apps | The patient app: medicines, reminders, readings, check-ins, case tracker, offline-first on encrypted SQLite | One codebase for iOS and Android; Expo handles signing and over-the-air updates |
+| Docker | Containers | Every service as a multi-stage, non-root image; Compose runs the whole product on a laptop; Testcontainers starts real PostgreSQL and RabbitMQ for tests | The same image runs in tests, locally and on AKS |
+
+Every account is opened the day it is needed, two-step verification is turned on first, and nothing is deployed by hand.
+
 ## Architecture
 
 ```mermaid
@@ -161,6 +176,26 @@ Azure on a tenant the owner controls, two-step verification on, the Azure CLI si
 ![Azure CLI signed in on the laptop through device code, with no password handled by any tool](.github/readme/00-accounts/02-azure-cli-signed-in.jpg)
 
 ![Billing account with no charges before any resource exists, the baseline every later cost is compared with](.github/readme/00-accounts/03-billing-account-no-charges.jpg)
+
+### 00b. Epic on FHIR developer account and app registration
+
+Developer account created on open.epic, then the `CareLoop Clinician` app registered as a public SMART on FHIR client (PKCE, no client secret) for clinicians and administrative users, with 22 FHIR R4 read APIs, CDS Hooks as the outgoing API and a local redirect URI for development. Epic issues two client IDs; the non-production one targets the sandbox and is the one the code uses (`.env.example`).
+
+![Epic on FHIR developer account signed in, with no apps yet](.github/readme/04-epic-integration/01-epic-developer-account.jpg)
+
+![App registration with the FHIR APIs selected, CDS Hooks outgoing and the local redirect URI](.github/readme/04-epic-integration/02-epic-app-apis-and-redirect.jpg)
+
+![CareLoop Clinician created, showing the production and non-production client IDs Epic assigned](.github/readme/04-epic-integration/03-epic-app-created-client-ids.jpg)
+
+![Epic's open.epic MCP server documentation, a Streamable HTTP server that answers questions about Epic's APIs](.github/readme/04-epic-integration/04-open-epic-mcp-docs.jpg)
+
+**FHIR, SMART on FHIR and CDS Hooks in plain language.**
+
+- **FHIR (Fast Healthcare Interoperability Resources)** is HL7's standard for exchanging health data over HTTP as JSON. Everything is a *resource* with a fixed shape: `Patient` (demographics), `Condition` (a problem such as hypertension), `MedicationRequest` (a prescription), `Observation` (a measurement: blood pressure, glucose, a lab value), `AllergyIntolerance`, `CarePlan`, `Goal`, `Encounter` (a visit), `ServiceRequest` (an order or referral), `CareTeam`, `Practitioner`. Resources reference each other by id (`Observation.subject` points at `Patient/123`). Searching is a GET with parameters, for example `Observation?patient=123&category=vital-signs&date=ge2026-11-01`, and the answer is a `Bundle`. Codes come from standard terminologies: SNOMED CT for problems, LOINC for observations and labs, RxNorm for medicines, so "systolic blood pressure" is `8480-6` whichever vendor wrote it. R4 is the version Epic and the US Core profiles use; US Core narrows each resource to what US systems must support.
+- **Epic's flavour.** Epic exposes many of the same resources under different *contexts* (`Condition (Problems)` versus `Condition (Encounter Diagnosis)`); an app asks for exactly the contexts it needs, which is what the 22 incoming APIs above are. Epic uses its own ids, so a patient's FHIR id is never an MRN; CareLoop stores Epic's id alongside its own.
+- **SMART on FHIR** is how an app gets permission to read FHIR data on behalf of a signed-in user without ever seeing a password. It is OAuth 2.0 with healthcare rules. *EHR launch*: the clinician clicks CareLoop inside Epic, Epic opens the app with a `launch` token and the FHIR base URL; the app reads `/.well-known/smart-configuration` to find the authorise and token endpoints, redirects the browser to Epic's authorise endpoint with its client id, the requested *scopes* and a PKCE challenge; Epic shows consent, redirects back to the registered redirect URI with a code; the app exchanges the code (plus the PKCE verifier) for an access token and the *launch context* (`patient`, `encounter`, `fhirUser`). Scopes are of the form `patient/Observation.read` (data for the launched patient), `user/Patient.read` (whatever this user may see), `openid fhirUser` (who the user is) and `offline_access` (a refresh token). A *public client* like a browser app cannot keep a secret, so PKCE replaces the client secret; that is why no secret exists for this registration. Standalone launch is the same flow without the `launch` token, used for the patient-facing app.
+- **CDS Hooks** is the standard for a record system to *call out* to a decision support service at a moment in the clinician's workflow (a *hook*, such as `patient-view` or `order-select`). Epic sends a small JSON request with the context and optionally *prefetched* FHIR resources; the service answers with *cards* (a summary, a detail, a source, an indicator of info, warning or critical, and optional suggestions or links). CareLoop's care-gap service answers `patient-view` with cards such as "three home blood pressure readings above threshold since the last visit, open case in CareLoop" and a link that SMART-launches the app. Cards never carry patient identifiers beyond what Epic already sent.
+- **open.epic MCP.** Epic also runs a Model Context Protocol server at `https://mcp.open.epic.com` (Streamable HTTP) that returns open.epic documentation: API specifications, interface summaries, tutorials and FAQs. It handles no patient data and gives no guidance; it is a documentation tool for AI clients. It is registered in Claude Code as `open-epic` so the agent building this repository reads Epic's own specifications instead of guessing. It is distinct from Epic's *Connectors*, which let Epic's AI assistants call outside apps over MCP; CareLoop's Connector is a later section.
 
 ### 01. Repository, CI and test harness
 
