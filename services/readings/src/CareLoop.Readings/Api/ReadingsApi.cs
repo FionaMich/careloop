@@ -52,6 +52,11 @@ public static class ReadingsApi
         RecordReadingRequest request, ReadingCommands commands, TimeProvider clock, CancellationToken cancellationToken)
     {
         var errors = new Dictionary<string, string[]>();
+        if (request.Id == Guid.Empty)
+        {
+            errors["id"] = ["Omit the id or send a non-empty one."];
+        }
+
         if (request.PatientId is null || request.PatientId == Guid.Empty)
         {
             errors["patientId"] = ["Required."];
