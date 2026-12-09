@@ -1,0 +1,39 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "CareLoop",
+  "classifications": ["Web", "Microservice"],
+  "identity": "CareLoop.Service",
+  "name": "CareLoop service",
+  "shortName": "careloop-service",
+  "description": "A CareLoop microservice: minimal API on CareLoop.Platform, own Postgres database, outbox, tests, Dockerfile and Helm chart. Run from the repository root with -n <kebab-name> -o .",
+  "tags": { "language": "C#", "type": "project" },
+  "preferNameDirectory": false,
+  "symbols": {
+    "kebab": {
+      "type": "derived",
+      "valueSource": "name",
+      "valueTransform": "identity",
+      "replaces": "servicename-kebab",
+      "fileRename": "servicename-kebab"
+    },
+    "pascal": {
+      "type": "derived",
+      "valueSource": "name",
+      "valueTransform": "kebabToPascal",
+      "replaces": "ServiceNamePascal",
+      "fileRename": "ServiceNamePascal"
+    },
+    "snake": {
+      "type": "derived",
+      "valueSource": "name",
+      "valueTransform": "kebabToSnake",
+      "replaces": "servicename_snake"
+    }
+  },
+  "forms": {
+    "kebabToPascal": { "identifier": "chain", "steps": ["titleCase", "stripHyphens"] },
+    "titleCase": { "identifier": "titleCase" },
+    "stripHyphens": { "identifier": "replace", "pattern": "-", "replacement": "" },
+    "kebabToSnake": { "identifier": "replace", "pattern": "-", "replacement": "_" }
+  }
+}
