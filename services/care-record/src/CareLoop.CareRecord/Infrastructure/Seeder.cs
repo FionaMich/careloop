@@ -16,7 +16,7 @@ public sealed record Persona(
 /// any number of times: ids come from a fixed seed and every step checks what already exists, so a run that
 /// stopped halfway is completed by the next one.
 /// </summary>
-public sealed class Seeder(CareRecordCommands commands, CareRecordDb db, ILogger<Seeder> logger)
+public sealed class Seeder(IServiceScopeFactory scopes, ILogger<Seeder> logger)
 {
     public const int Seed = 20261209;
 
@@ -39,6 +39,11 @@ public sealed class Seeder(CareRecordCommands commands, CareRecordDb db, ILogger
         var random = new Random(Seed);
         foreach (var persona in Personas)
         {
+            // One scope per persona: a Wolverine outbox flushes once, so a shared one would drop every later persona's events.
+            await using var scope = scopes.CreateAsyncScope();
+            var commands = scope.ServiceProvider.GetRequiredService<CareRecordCommands>();
+            var db = scope.ServiceProvider.GetRequiredService<CareRecordDb>();
+
             // Draw every id before checking state, so each persona keeps the same ids whatever already exists.
             var patientId = NextGuid(random);
             var medicineIds = persona.Medicines.Select(_ => NextGuid(random)).ToArray();

@@ -193,7 +193,8 @@ public sealed class PatientApiTests(IntegrationFixture fixture)
             {
                 var headers = (delivery.BasicProperties.Headers ?? new Dictionary<string, object?>())
                     .Select(h => $"{h.Key}={(h.Value is byte[] bytes ? Encoding.UTF8.GetString(bytes) : h.Value)}");
-                messages.Add(Encoding.UTF8.GetString(delivery.Body.Span) + " | " + string.Join(" | ", headers));
+                // Wolverine carries the message identity in the AMQP Type property, not in a header.
+                messages.Add(Encoding.UTF8.GetString(delivery.Body.Span) + " | type=" + delivery.BasicProperties.Type + " | " + string.Join(" | ", headers));
             }
             else
             {
