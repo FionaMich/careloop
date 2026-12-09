@@ -1,0 +1,19 @@
+{
+  "name": "@careloop/design-tokens",
+  "version": "0.1.0",
+  "private": true,
+  "description": "CareLoop design tokens: ink and coral, light and dark, proven AA.",
+  "type": "module",
+  "files": ["dist", "tokens.json"],
+  "exports": {
+    ".": "./dist/tokens.ts",
+    "./native": "./dist/tokens.native.ts",
+    "./tokens.css": "./dist/tokens.css",
+    "./tokens.json": "./tokens.json"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test contrast.test.mjs",
+    "table": "node contrast.test.mjs --table"
+  }
+}
