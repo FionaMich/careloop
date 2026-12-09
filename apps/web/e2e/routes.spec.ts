@@ -5,7 +5,7 @@ import { RUTH } from '../src/mocks';
 const shot = (page: Page, name: string) => page.screenshot({ path: `../../.github/readme/08-web-app/${name}.jpg`, type: 'jpeg', quality: 88, fullPage: true });
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('careloop-theme', 'light'));
+  await page.addInitScript(() => { if (!localStorage.getItem('careloop-theme')) localStorage.setItem('careloop-theme', 'light'); });
 });
 
 test('/launch without iss and launch explains the SMART launch and offers the worklist', async ({ page }) => {
