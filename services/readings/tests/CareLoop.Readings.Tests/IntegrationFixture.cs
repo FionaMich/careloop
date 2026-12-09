@@ -62,6 +62,16 @@ public sealed class IntegrationFixture : IAsyncLifetime
 
     public string RabbitMqUri => rabbitMq.GetConnectionString();
 
+    /// <summary>Stops or starts the broker application inside the container; connections drop, the container stays.</summary>
+    public async Task SetBrokerRunningAsync(bool running)
+    {
+        var result = await rabbitMq.ExecAsync(["rabbitmqctl", running ? "start_app" : "stop_app"]);
+        if (result.ExitCode != 0)
+        {
+            throw new InvalidOperationException($"rabbitmqctl failed: {result.Stderr}");
+        }
+    }
+
     public string AppConnectionString => ConnectionString($"{Database}_app_rw", AppPassword);
 
     public async ValueTask InitializeAsync()
