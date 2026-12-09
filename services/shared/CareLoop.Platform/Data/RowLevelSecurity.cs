@@ -14,8 +14,10 @@ public static class RowLevelSecurity
     /// </summary>
     public static void EnableRowLevelSecurity(this MigrationBuilder migration, string table, string column = "patient_id")
     {
-        var setting = $"current_setting('{PatientSetting}', true)";
-        var predicate = $"coalesce({setting}, '') = '' OR {column} = {setting}::uuid";
+        // NULLIF, not a cast guarded by OR: Postgres may evaluate both sides, and after a transaction-local
+        // set_config the session value is '' rather than NULL, which would fail a plain ::uuid cast.
+        var setting = $"NULLIF(current_setting('{PatientSetting}', true), '')";
+        var predicate = $"{setting} IS NULL OR {column} = {setting}::uuid";
         migration.Sql($"""
             ALTER TABLE {table} ENABLE ROW LEVEL SECURITY;
             ALTER TABLE {table} FORCE ROW LEVEL SECURITY;
