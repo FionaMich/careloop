@@ -83,6 +83,8 @@ jobs:
             dockerfile: services/care-coordination/Dockerfile
           - service: epic-integration
             dockerfile: services/epic-integration/Dockerfile
+          - service: assistant
+            dockerfile: services/assistant/Dockerfile
           - service: gateway
             dockerfile: gateway/Dockerfile
     steps:

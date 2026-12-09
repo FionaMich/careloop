@@ -23,6 +23,38 @@ x-care-record-env: &care-record-env
   OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
   CANARY_VALUES: ""
 
+x-assistant-env: &assistant-env
+  ASPNETCORE_ENVIRONMENT: Development
+  ConnectionStrings__Database: Host=postgres;Database=assistant;Username=assistant_app_rw;Password=assistant_app_local
+  ConnectionStrings__Migrations: Host=postgres;Database=assistant;Username=assistant_migrator;Password=assistant_migrator_local
+  RABBITMQ__URI: amqp://guest:guest@rabbitmq:5672
+  MigrateOnStartup: "true"
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+  CANARY_VALUES: ""
+  # The key comes from .env (git-ignored). Empty means the service starts degraded and chat answers 503.
+  MODEL_PROVIDER: ${MODEL_PROVIDER:-anthropic}
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  ANTHROPIC_INFERENCE_GEO: ${ANTHROPIC_INFERENCE_GEO:-us}
+  Assistant__GatewayBaseUrl: http://gateway:8080
+
+x-readings-env: &readings-env
+  ASPNETCORE_ENVIRONMENT: Development
+  ConnectionStrings__Database: Host=postgres;Database=readings;Username=readings_app_rw;Password=readings_app_local
+  ConnectionStrings__Migrations: Host=postgres;Database=readings;Username=readings_migrator;Password=readings_migrator_local
+  RABBITMQ__URI: amqp://guest:guest@rabbitmq:5672
+  MigrateOnStartup: "true"
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+  CANARY_VALUES: ""
+
+x-care-coordination-env: &care-coordination-env
+  ASPNETCORE_ENVIRONMENT: Development
+  ConnectionStrings__Database: Host=postgres;Database=care_coordination;Username=care_coordination_app_rw;Password=care_coordination_app_local
+  ConnectionStrings__Migrations: Host=postgres;Database=care_coordination;Username=care_coordination_migrator;Password=care_coordination_migrator_local
+  RABBITMQ__URI: amqp://guest:guest@rabbitmq:5672
+  MigrateOnStartup: "true"
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+  CANARY_VALUES: ""
+
 services:
   postgres:
     image: postgres:17
@@ -30,7 +62,7 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres_local
       # One database and one pair of logins per service; add a service here when it gets a database.
-      SERVICE_DATABASES: care_record epic_integration
+      SERVICE_DATABASES: care_record readings care_coordination epic_integration assistant
     volumes:
       - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
       - ./infra/postgres/service-roles.sql:/sql/service-roles.sql:ro
@@ -87,6 +119,15 @@ services:
     environment: *epic-integration-env
     ports:
       - "8084:8080"
+
+  assistant:
+    build:
+      context: .
+      dockerfile: services/assistant/Dockerfile
+    image: careloop/assistant:local
+    environment: *assistant-env
+    ports:
+      - "8085:8080"
     depends_on:
       postgres:
         condition: service_healthy
@@ -94,6 +135,55 @@ services:
         condition: service_healthy
       otel-collector:
         condition: service_started
+
+  readings:
+    build:
+      context: .
+      dockerfile: services/readings/Dockerfile
+    image: careloop/readings:local
+    environment: *readings-env
+    ports:
+      - "8082:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      otel-collector:
+        condition: service_started
+
+  care-coordination:
+    build:
+      context: .
+      dockerfile: services/care-coordination/Dockerfile
+    image: careloop/care-coordination:local
+    environment: *care-coordination-env
+    ports:
+      - "8083:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      otel-collector:
+        condition: service_started
+
+  gateway:
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+    image: careloop/gateway:local
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+    ports:
+      - "8080:8080"
+    depends_on:
+      - care-record
+      - readings
+      - care-coordination
+      - epic-integration
+      - assistant
 
   seed:
     image: careloop/care-record:local

@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <UserSecretsId>careloop-assistant</UserSecretsId>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+    <PackageReference Include="Anthropic" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../shared/CareLoop.Platform/CareLoop.Platform.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The approved material ships with the service so the retriever has it in the container and in tests. -->
+    <None Include="../../corpus/*.md" LinkBase="corpus" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

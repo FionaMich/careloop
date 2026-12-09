@@ -1,0 +1,104 @@
+using System.Collections.Concurrent;
+using System.Text.RegularExpressions;
+using CareLoop.Assistant.Domain;
+using CareLoop.Assistant.Infrastructure;
+using CareLoop.Assistant.Models;
+using CareLoop.Assistant.Retrieval;
+
+namespace CareLoop.Assistant.Tests;
+
+/// <summary>
+/// The scripted model. Answer: the first sentence of each source that shares a word with the question, each tagged, plus any
+/// <see cref="ExtraSentences"/> a test injects. Verify: a sentence is supported when most of its words appear in a
+/// source, so an invented sentence is rejected the way the real verifier would. Deterministic, no network.
+/// </summary>
+public sealed partial class ScriptedModelGateway : IModelGateway
+{
+    public const string Model = "scripted-fake";
+
+    public ConcurrentQueue<AnswerPrompt> AnswerPrompts { get; } = new();
+
+    public ConcurrentQueue<VerifyPrompt> VerifyPrompts { get; } = new();
+
+    public int Calls => AnswerPrompts.Count + VerifyPrompts.Count;
+
+    /// <summary>Sentences the fake appends to every answer, for example an uncited claim or an invented fact.</summary>
+    public List<string> ExtraSentences { get; } = [];
+
+    /// <summary>When set, every call throws, as a provider outage would.</summary>
+    public bool Down { get; set; }
+
+    public bool IsConfigured => true;
+
+    public Task<ModelReply<string>> AnswerAsync(AnswerPrompt prompt, CancellationToken cancellationToken)
+    {
+        ThrowIfDown();
+        AnswerPrompts.Enqueue(prompt);
+        // Only sources that share a stemmed word with the question, so an off-topic question gets no grounded sentence.
+        var asked = KeywordRetriever.Tokenise(prompt.Question).ToHashSet();
+        var relevant = prompt.Sources.Where(s => KeywordRetriever.Tokenise(s.Text).Any(asked.Contains));
+        var sentences = relevant.Select(s => $"{FirstSentence(s.Text)} [{s.Tag}]").Concat(ExtraSentences);
+        var text = string.Join(" ", sentences);
+        return Task.FromResult(new ModelReply<string>(text.Length == 0 ? "I cannot answer that from your records." : text, Call(CallRole.Answer, prompt.Question.Length + prompt.Sources.Sum(s => s.Text.Length), text.Length)));
+    }
+
+    public Task<ModelReply<Verdicts>> VerifyAsync(VerifyPrompt prompt, CancellationToken cancellationToken)
+    {
+        ThrowIfDown();
+        VerifyPrompts.Enqueue(prompt);
+        var corpus = new HashSet<string>(prompt.Sources.SelectMany(s => Words(s.Text)), StringComparer.OrdinalIgnoreCase);
+        var verdicts = prompt.Sentences.Select(sentence =>
+        {
+            var words = Words(Tag().Replace(sentence, "")).ToList();
+            return words.Count > 0 && words.Count(corpus.Contains) >= words.Count * 0.8;
+        }).ToList();
+        return Task.FromResult(new ModelReply<Verdicts>(new Verdicts(verdicts), Call(CallRole.Verify, prompt.Sentences.Sum(s => s.Length), prompt.Sentences.Count * 6)));
+    }
+
+    private void ThrowIfDown()
+    {
+        if (Down)
+        {
+            throw new ModelUnavailableException("scripted outage");
+        }
+    }
+
+    private static ModelCall Call(CallRole role, int input, int output) => new(role, Model, "fake", "us", input / 4, output / 4, 1);
+
+    private static string FirstSentence(string text) => AnswerEngine.SplitSentences(text)[0];
+
+    private static IEnumerable<string> Words(string text) => Word().Matches(text).Select(m => m.Value).Where(w => w.Length > 3);
+
+    [GeneratedRegex("\\[[^\\]]*\\]")]
+    private static partial Regex Tag();
+
+    [GeneratedRegex("[A-Za-z0-9']+")]
+    private static partial Regex Word();
+}
+
+/// <summary>Patient records by id, set by each test; unknown patients get an empty context, as a down upstream would.</summary>
+public sealed class FakePatientContextSource : IPatientContextSource
+{
+    public ConcurrentDictionary<Guid, PatientContext> Patients { get; } = new();
+
+    public Task<PatientContext> LoadAsync(Guid patientId, CancellationToken cancellationToken) =>
+        Task.FromResult(Patients.GetValueOrDefault(patientId, PatientContext.Empty));
+}
+
+public static class Corpus
+{
+    /// <summary>The real corpus, copied beside the test binaries by the service project.</summary>
+    public static KeywordRetriever Retriever { get; } = KeywordRetriever.FromDirectory(Path.Combine(AppContext.BaseDirectory, "corpus"));
+
+    public static readonly PatientContext Ruth = Smoke.Ruth;
+
+    public static readonly PatientContext Canary = new(
+        [$"{CareLoop.Platform.Logging.Canary.GivenName} {CareLoop.Platform.Logging.Canary.FamilyName}", CareLoop.Platform.Logging.Canary.FamilyName, CareLoop.Platform.Logging.Canary.Email, CareLoop.Platform.Logging.Canary.Mrn],
+        ["Hypertension"],
+        [new("Amlodipine", "5 mg", "at 08:00", false)],
+        [new("BloodPressure", "128/82 mmHg", new DateOnly(2026, 12, 8))],
+        [],
+        []);
+
+    public static AnswerEngine Engine(IModelGateway gateway) => new(gateway, Retriever, new ModelOptions { EmergencyNumber = "911" });
+}
