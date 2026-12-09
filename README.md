@@ -237,6 +237,8 @@ Principles applied: a pipeline is the executable definition of done; a failing t
 
 ![Care-coordination: 25 tests passing on the first run after the contracts were reconciled](.github/readme/02-service-platform/03-care-coordination-tests.jpg)
 
+![make test-edge: all fifteen edge-case IDs passing in one run across the whole solution](.github/readme/02-service-platform/04-edge-case-report.jpg)
+
 **Edge cases closed in this step** (`make test-edge` prints the same table):
 
 | ID | Case | Where |
