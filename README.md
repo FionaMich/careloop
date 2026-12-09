@@ -128,7 +128,7 @@ deploy/
 infra/                        Terraform: network, aks, postgres, messaging, registry, keyvault, observability, budget
 .github/workflows/            ci, terraform-plan, deploy
 .github/readme/<section>/     screenshots referenced below
-scripts/                      guards, edge-case report, interview list
+scripts/                      guards and the edge-case report
 evals/                        golden sets and thresholds (day 2)
 apps/mobile/                  React Native (day 2)
 Makefile                      the same command names in every product
@@ -150,7 +150,7 @@ The gateway listens on `http://localhost:8080`; each service also exposes `/open
 
 ## How this was built
 
-Each step adds its screenshots under `.github/readme/<section>/`, with alt text saying what the image proves. The order follows the build order; the plan for each step, its edge cases and its decisions live in private build notes, and the decisions that matter are summarised here.
+Each step adds its screenshots under `.github/readme/<section>/`, with alt text saying what the image proves. The order follows the build order, and the decisions that matter are summarised with each step.
 
 ### 00. Accounts
 
@@ -166,7 +166,7 @@ Azure on a tenant the owner controls, two-step verification on, the Azure CLI si
 
 The `Makefile` defines the fourteen standard commands; the ones that belong to later days say so and exit cleanly so `make test-all` stays honest. CI runs three jobs in order: guards (gitleaks, forbidden-file check, no AI attribution in commits), build and test with the edge-case table written to the job summary, then image build and vulnerability scan per service. Pre-commit hooks run the same guards on the laptop.
 
-Principles applied: a pipeline is the executable definition of done; a failing test must explain itself; private notes stay private by a check, not by discipline.
+Principles applied: a pipeline is the executable definition of done; a failing test must explain itself; what must never be committed is enforced by a check, not by discipline.
 
 ### 02. Service platform and the first services
 

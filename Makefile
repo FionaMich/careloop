@@ -3,7 +3,7 @@ SHELL := /bin/bash
 DOTNET ?= $(shell command -v dotnet 2>/dev/null || echo $(HOME)/.dotnet/dotnet)
 COMPOSE := docker compose
 
-.PHONY: help up down seed test test-edge test-e2e test-contract eval chaos load interview cluster-up screenshots chain chain-bench deploy destroy test-all build
+.PHONY: help up down seed test test-edge test-e2e test-contract eval chaos load cluster-up screenshots chain chain-bench deploy destroy test-all build
 
 help: ## List commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -42,9 +42,6 @@ chaos: ## Fault injection with Toxiproxy
 
 load: ## k6 load tests on the busiest paths
 	@echo "no load tests yet (day 3)"; exit 0
-
-interview: ## Interview questions with links to the code that answers them
-	@./scripts/interview.sh
 
 cluster-up: ## Local kind cluster with Tilt
 	@echo "day 3"; exit 0
