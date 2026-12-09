@@ -1,0 +1,52 @@
+image:
+  # Both are overridden by the deploy workflow in values-dev.yaml with the CareLoop registry and the signed tag.
+  repository: careloop/care-record
+  tag: ""
+  pullPolicy: IfNotPresent
+
+replicaCount: 2
+
+service:
+  port: 80
+
+# Cluster policy refuses a container without limits or with more than 1 CPU or 1Gi.
+resources:
+  requests:
+    cpu: 100m
+    memory: 192Mi
+  limits:
+    cpu: 500m
+    memory: 384Mi
+
+# Non-secret settings, rendered into the ConfigMap.
+config:
+  ASPNETCORE_ENVIRONMENT: Production
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector.observability:4317
+
+# Secret with ConnectionStrings__Database and RabbitMq__Uri, synced from Key Vault by the CSI driver.
+existingSecret: care-record-secrets
+
+# Client id from `terraform output service_identity_client_ids`; the identity is trusted only by this service account.
+workloadIdentity:
+  clientId: ""
+
+# Argo Rollouts canary; set enabled to false on a cluster without Argo Rollouts (for example local kind).
+rollout:
+  enabled: true
+  steps:
+    - setWeight: 20
+    - pause: { duration: 2m }
+    - setWeight: 50
+    - pause: { duration: 2m }
+
+podDisruptionBudget:
+  minAvailable: 1
+
+# Scale on HTTP request rate from the OpenTelemetry metric scraped into Prometheus.
+keda:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 10
+  prometheus:
+    serverAddress: http://prometheus-server.monitoring:80
+    requestsPerSecondPerReplica: "50"

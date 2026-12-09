@@ -10,7 +10,7 @@ labels: needs-plan
 
 ## Edge cases
 
-<!-- IDs from docs/edge-cases.md that this ticket must cover. -->
+<!-- Edge-case IDs (EC-<area>-<number>) this ticket must cover; each becomes a test named with its ID. -->
 
 ## Tests first
 

@@ -1,0 +1,79 @@
+# Local stack: `make up`, `make seed`, `make down`. Passwords here are local-only defaults for synthetic data.
+name: careloop
+
+x-care-record-env: &care-record-env
+  ASPNETCORE_ENVIRONMENT: Development
+  ConnectionStrings__Database: Host=postgres;Database=care_record;Username=care_record_app_rw;Password=care_record_app_local
+  ConnectionStrings__Migrations: Host=postgres;Database=care_record;Username=care_record_migrator;Password=care_record_migrator_local
+  RABBITMQ__URI: amqp://guest:guest@rabbitmq:5672
+  MigrateOnStartup: "true"
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+  CANARY_VALUES: ""
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres_local
+      # One database and one pair of logins per service; add a service here when it gets a database.
+      SERVICE_DATABASES: care_record
+    volumes:
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+      - ./infra/postgres/service-roles.sql:/sql/service-roles.sql:ro
+      - postgres-data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d care_record"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.115.1
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./infra/otel/collector.yaml:/etc/otelcol/config.yaml:ro
+    ports:
+      - "4317:4317"
+      - "4318:4318"
+
+  care-record:
+    build:
+      context: .
+      dockerfile: services/care-record/Dockerfile
+    image: careloop/care-record:local
+    environment: *care-record-env
+    ports:
+      - "8081:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      otel-collector:
+        condition: service_started
+
+  seed:
+    image: careloop/care-record:local
+    profiles: [seed]
+    command: ["--seed"]
+    environment: *care-record-env
+    depends_on:
+      care-record:
+        condition: service_healthy
+
+volumes:
+  postgres-data:

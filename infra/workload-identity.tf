@@ -1,0 +1,41 @@
+# One managed identity per service, trusted only by the Kubernetes service account of the
+# same name. A service can read Key Vault secrets and use Service Bus, and nothing else.
+# Entra database logins for these identities are created in the Postgres post-step.
+resource "azurerm_user_assigned_identity" "service" {
+  for_each            = toset(var.services)
+  name                = "id-${each.value}-${local.base}"
+  location            = var.location
+  resource_group_name = azurerm_resource_group.this.name
+  tags                = local.tags
+}
+
+resource "azurerm_federated_identity_credential" "service" {
+  for_each            = toset(var.services)
+  name                = "aks-${each.value}"
+  resource_group_name = azurerm_resource_group.this.name
+  parent_id           = azurerm_user_assigned_identity.service[each.value].id
+  issuer              = module.aks.oidc_issuer_url
+  subject             = "system:serviceaccount:${var.workload_namespace}:${each.value}"
+  audience            = ["api://AzureADTokenExchange"]
+}
+
+resource "azurerm_role_assignment" "service_key_vault" {
+  for_each             = toset(var.services)
+  scope                = module.keyvault.id
+  role_definition_name = "Key Vault Secrets User"
+  principal_id         = azurerm_user_assigned_identity.service[each.value].principal_id
+}
+
+locals {
+  service_bus_roles = {
+    for pair in setproduct(var.services, ["Azure Service Bus Data Sender", "Azure Service Bus Data Receiver"]) :
+    "${pair[0]}/${pair[1]}" => { service = pair[0], role = pair[1] }
+  }
+}
+
+resource "azurerm_role_assignment" "service_bus" {
+  for_each             = local.service_bus_roles
+  scope                = module.messaging.id
+  role_definition_name = each.value.role
+  principal_id         = azurerm_user_assigned_identity.service[each.value.service].principal_id
+}

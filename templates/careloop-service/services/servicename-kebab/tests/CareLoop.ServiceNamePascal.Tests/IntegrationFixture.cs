@@ -13,12 +13,17 @@ using Testcontainers.RabbitMq;
 using Wolverine;
 using Wolverine.RabbitMQ;
 
-[assembly: AssemblyFixture(typeof(CareLoop.ServiceNamePascal.Tests.IntegrationFixture))]
-
 namespace CareLoop.ServiceNamePascal.Tests;
 
+/// <summary>Integration test classes join this collection; unit tests stay outside it and never start Docker.</summary>
+[CollectionDefinition(Name)]
+public sealed class IntegrationCollection : ICollectionFixture<IntegrationFixture>
+{
+    public const string Name = "integration";
+}
+
 /// <summary>
-/// One real Postgres and one real RabbitMQ for the whole test run. The service connects as its least-privilege
+/// One real Postgres and one real RabbitMQ for every integration test. The service connects as its least-privilege
 /// app login and migrates as its migrator login, exactly as in Compose, so every test also exercises the roles.
 /// </summary>
 public sealed class IntegrationFixture : IAsyncLifetime
@@ -31,9 +36,11 @@ public sealed class IntegrationFixture : IAsyncLifetime
     private readonly PostgreSqlContainer postgres = new PostgreSqlBuilder("postgres:17")
         .WithDatabase(Database)
         .WithResourceMapping(FilePath.Of("service-roles.sql"), DirectoryPath.Of("/sql/"))
+        // Test data is thrown away, so it lives in memory: no disk syncs, much faster on a laptop disk.
+        .WithTmpfsMount("/var/lib/postgresql/data")
         .Build();
 
-    private readonly RabbitMqContainer rabbitMq = new RabbitMqBuilder("rabbitmq:4-management").Build();
+    private readonly RabbitMqContainer rabbitMq = new RabbitMqBuilder("rabbitmq:4-management").WithTmpfsMount("/var/lib/rabbitmq").Build();
 
     private WebApplicationFactory<Program>? factory;
 
