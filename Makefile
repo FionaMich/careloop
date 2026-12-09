@@ -37,8 +37,8 @@ test-edge: ## Only the edge-case tests, printed as a table of IDs
 	$(DOTNET) test --solution CareLoop.sln --filter-trait "Category=EdgeCase" --output Detailed --ignore-exit-code 8 | tee artifacts/edge-cases.log
 	@./scripts/edge-case-report.sh artifacts/edge-cases.log
 
-test-e2e: ## End-to-end journeys (Playwright for web, Maestro for mobile)
-	@echo "no end-to-end journeys yet (day 2)"; exit 0
+test-e2e: ## End-to-end journeys (Playwright for the web app in mock mode; Maestro for mobile later)
+	cd apps/web && npm ci --no-audit --no-fund && npx playwright install chromium && npx playwright test
 
 test-contract: ## Pact contract tests between products
 	@echo "no contracts yet"; exit 0
@@ -55,8 +55,8 @@ load: ## k6 load tests on the busiest paths
 cluster-up: ## Local kind cluster with Tilt
 	@echo "day 3"; exit 0
 
-screenshots: ## Capture README screenshots from the end-to-end tests
-	@echo "day 2"; exit 0
+screenshots: test-e2e ## Capture README screenshots from the end-to-end tests (written to .github/readme/08-web-app/)
+	@ls .github/readme/08-web-app/
 
 chain chain-bench: ## Fabric network (CareLoop v4, after the MVP)
 	@echo "after the MVP"; exit 0
