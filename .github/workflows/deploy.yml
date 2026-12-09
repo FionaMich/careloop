@@ -56,7 +56,8 @@ jobs:
 
   infra:
     needs: changes
-    if: needs.changes.outputs.infra == 'true'
+    # Runs only once the Azure trust exists (the OIDC script sets this variable); until then merges stay green.
+    if: needs.changes.outputs.infra == 'true' && vars.AZURE_CLIENT_ID_DEPLOY != ''
     runs-on: ubuntu-latest
     environment: production
     permissions:
@@ -94,7 +95,7 @@ jobs:
   build:
     needs: [changes, infra]
     # Run when infra was skipped (nothing changed) but not when it failed.
-    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.infra.result != 'failure' && needs.changes.outputs.services != '[]' }}
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.infra.result != 'failure' && needs.changes.outputs.services != '[]' && vars.AZURE_CLIENT_ID_DEPLOY != '' }}
     runs-on: ubuntu-latest
     environment: production
     permissions:
