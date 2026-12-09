@@ -1,5 +1,220 @@
 # CareLoop
 
-Chronic care between visits for a fictional US health system, connected to Epic. Synthetic data only.
+Chronic care between visits, for a fictional US health system connected to Epic. CareLoop keeps people with hypertension, diabetes and heart failure on track between appointments, and makes sure no abnormal reading or referral is lost.
 
-Build in progress; the full README (architecture, testing, scaling, how this was built) lands with the first services.
+**Every record in this repository is synthetic.** No real patient data is used anywhere, and every screen and generated document says so.
+
+## At a glance
+
+| | |
+| --- | --- |
+| Problem | Between visits, home readings go unread, medicines get missed and referrals fall through the cracks. The care team finds out at the next appointment, or in the emergency department. |
+| What CareLoop does | Patients record readings and medicines in an offline-first app. Clinician-set thresholds turn readings into alerts. Alerts become cases on a risk-sorted worklist with the reason behind every flag. Clinicians see it inside Epic (SMART on FHIR, CDS Hooks) and in a Power Apps worklist. An assistant answers patients from their own care plan, with citations, and hands over to a person when unsure. |
+| Shape | Eight C# microservices on .NET 10, each with its own PostgreSQL database, talking through versioned events with a transactional outbox and idempotent consumers; a YARP gateway in front; Python lab services for imaging and biosignals; React Native app; Power Apps for staff. |
+| Runs on | Docker Compose on a laptop (`make up`); Azure Kubernetes Service in East US 2 through GitHub Actions, Terraform with OIDC and Argo CD. |
+| AI | Claude through Anthropic's API with US-only processing, behind a safety gate; one retrieval pipeline (hybrid search, knowledge graph, corrective retrieval, claim-by-claim verification); every model call has a call card; every AI action is logged. |
+| Proof | `make test-all` runs unit, integration, edge-case, end-to-end, contract, evaluation, chaos and load tests. Every edge case has an ID and a test with that ID; `make test-edge` prints the table. |
+
+Status: day 1 of a three-day MVP build (9 December 2026). The sections below describe the whole design; "How this was built" says what exists today.
+
+## Platforms and accounts, and what CareLoop builds on each
+
+| Platform | What it is | What CareLoop builds there | Why this one |
+| --- | --- | --- | --- |
+| Microsoft Azure | Microsoft's cloud. CareLoop uses one tenant (identity directory) and one subscription (billing boundary) in Central US | AKS cluster for the services, PostgreSQL Flexible Server (one server, a database per service), Service Bus for events, Container Registry for signed images, Key Vault for secrets, Log Analytics and Application Insights for telemetry, a monthly budget with alerts | The C# and Azure pairing healthcare employers ask for; Entra ID, Power Platform and Foundry live in the same cloud |
+| GitHub | Source control, issues, Actions, releases | The repository, one milestone per phase, tickets as issues, CI (guards, build, tests, edge-case table, image scans), the plan and deploy workflows that reach Azure through OIDC with no stored keys, releases with demo videos | GitOps: a merged pull request is the only path to the cluster |
+| Epic on FHIR (open.epic) | Epic's developer programme: a sandbox Epic instance, FHIR R4 APIs, SMART on FHIR app registration, CDS Hooks and test patients | The `CareLoop Clinician` SMART on FHIR app (public client with PKCE), which launches inside the clinician's Epic chart, reads the patient's problems, medications, vitals, labs, allergies, care plan, encounters, goals and referrals, and shows CareLoop's between-visit picture; CDS Hooks cards for care gaps; later, an MCP server wrapping the same reads for CareLoop's agents | Epic is the record system of most large US health systems; a product that cannot live inside Epic does not get used |
+| Anthropic (Claude API) | Hosted Claude models | The patient assistant and the lab agents' language steps, every call behind a safety gate and a call card, `inference_geo: "us"` so processing stays in the US | One provider for laptop and cloud; strong instruction following for cited, refuse-when-unsure answers |
+| LangSmith | Tracing and evaluation for agents | Traces of every agent run with identifiers masked, golden-set datasets, experiments before each release, online evaluators on sampled runs | Evaluation gates the release; traces answer "why did it say that" |
+| Microsoft Power Platform | Low-code apps and automation on Dataverse | The care-team worklist and referral desk as a model-driven app, approvals through Power Automate, data loss prevention policies | Clinicians and care coordinators already work in it; the staff app ships in hours, not weeks |
+| Expo (React Native) | Build and distribution service for React Native apps | The patient app: medicines, reminders, readings, check-ins, case tracker, offline-first on encrypted SQLite | One codebase for iOS and Android; Expo handles signing and over-the-air updates |
+| Docker | Containers | Every service as a multi-stage, non-root image; Compose runs the whole product on a laptop; Testcontainers starts real PostgreSQL and RabbitMQ for tests | The same image runs in tests, locally and on AKS |
+
+Every account is opened the day it is needed, two-step verification is turned on first, and nothing is deployed by hand.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Patients
+    app[React Native app<br/>offline-first]
+  end
+  subgraph Clinicians
+    epic[Epic<br/>SMART on FHIR app, CDS Hooks]
+    pa[Power Apps worklist<br/>Dataverse]
+  end
+  gw[YARP gateway<br/>Entra ID tokens, timeouts, trace ids]
+  app --> gw
+  epic --> gw
+  pa --> gw
+  subgraph Services["Services on AKS, one PostgreSQL database each"]
+    cr[care-record<br/>patients, programmes, medicines]
+    rd[readings<br/>readings, thresholds, alerts]
+    cc[care-coordination<br/>cases, referrals, worklist]
+    ei[epic-integration<br/>FHIR reads, CDS Hooks, MCP]
+    as[assistant<br/>Claude, retrieval, safety gate]
+    lg[ledger-gateway<br/>Fabric, Verified ID]
+    im[imaging<br/>Python, ONNX]
+    bs[biosignals<br/>Python, ECG and PPG]
+  end
+  gw --> cr & rd & cc & ei & as
+  bus[(Service Bus / RabbitMQ<br/>events, outbox, inbox)]
+  cr <--> bus
+  rd <--> bus
+  cc <--> bus
+  ei <--> bus
+  as <--> bus
+  lg <--> bus
+  im <--> bus
+  bs <--> bus
+  ei --> sandbox[Epic FHIR sandbox]
+  as --> claude[Claude, US-only]
+  otel[OpenTelemetry<br/>Application Insights, LangSmith]
+  Services -.-> otel
+```
+
+Events carry identifiers only. A service that needs a name or a date of birth asks `care-record` through the gateway with the patient id. Each event is partitioned by patient id, so one patient's history stays in order while different patients are processed in parallel.
+
+## Why each technology
+
+| Choice | Why, in one breath |
+| --- | --- |
+| .NET 10 minimal APIs, EF Core, Npgsql | The C# and Azure pairing many healthcare employers ask for; minimal APIs keep each service small enough to read in one sitting. |
+| One PostgreSQL database per service | Ownership, not hardware: no service can read another's tables, so boundaries hold under deadline pressure. One server, many databases, until load or compliance says split (ADR 0003). |
+| Wolverine with RabbitMQ locally and Azure Service Bus in the cloud | Transactional outbox and durable inbox out of the box, so a write and its event cannot disagree and a duplicate delivery does nothing. |
+| YARP gateway | One front door for tokens, timeouts, rate limits and trace ids; services stay unaware of the outside. |
+| Row-level security on `patient_id` | Defence in depth inside the database, so a bug in a query cannot widen what a session can see. |
+| OpenTelemetry everywhere | One trace from the app to the database across every hop; the same exporter feeds Application Insights and LangSmith. |
+| Claude through Anthropic's API, `inference_geo: "us"` | One provider for development and demo, US-only processing to match the residency register, keys only in user-secrets and Key Vault (ADR 0002). |
+| Helm, Argo CD, Argo Rollouts, KEDA | Nothing reaches a cluster by hand; canaries roll back on SLO breach; workers scale on queue length and APIs on requests, including to zero. |
+| Terraform with GitHub OIDC | No stored cloud keys; pull requests plan, approved merges apply. |
+| React Native with Expo, encrypted SQLite | Patients lose signal; readings must save offline and sync with a written conflict rule per table. |
+| Power Apps on Dataverse | The staff worklist is a model-driven app clinicians already know, with Power Automate approvals. |
+| Hyperledger Fabric (v4) | Consent, referrals and AI provenance shared by four organisations that must not trust any one of them; only salted hashes and status on chain. |
+
+## Testing
+
+| Command | What it proves |
+| --- | --- |
+| `make test` | Unit tests, and integration tests against real PostgreSQL and RabbitMQ started by Testcontainers. |
+| `make test-edge` | Every edge case by ID. A test named `EC_REC_001_...` carries the trait `Category=EdgeCase`; the report fails if any ID is red. |
+| `make test-e2e` | Playwright for web, Maestro for the mobile app, one journey per demo scenario (day 2). |
+| `make test-contract` | Pact contracts between products. |
+| `make eval` | The assistant's golden set against `evals/thresholds.yaml`; CI blocks a merge below them (day 2). |
+| `make chaos` | Toxiproxy: killed consumers, cut networks, latency, duplicates, clock skew (day 3). |
+| `make load` | k6 against readings ingest and the worklist, recording requests per second, p95 latency, error rate and replica count (day 3). |
+| `make test-all` | All of the above, as CI runs it. |
+
+Rules that keep tests trustworthy: fakes for every outside system (recorded Epic responses, fake senders), frozen clocks, fixed seeds, named personas shared by tests and demos ("Ruth, 72, heart failure, on warfarin"), property-based tests for parsers and rules (FsCheck), and test names that state the behaviour ("enrolling a deceased patient is refused").
+
+A canary patient (`Canary Kipchoge`, MRN `CANARY-0001`) exists only so a test can prove that its name, email and MRN never reach a log, trace or queue message.
+
+## Evaluation
+
+The assistant and the lab agents are measured, not trusted. Versioned golden sets in `evals/` hold questions with expected tools, sources and answers, red-team prompts and must-refuse items. Retrieval is scored by recall@k and MRR, answers by faithfulness, relevance and context precision, plus tool-call, refusal and handover correctness, latency and cost per 100 conversations. Plain retrieval, graph expansion and the full corrective pipeline are scored separately so the README can say what each stage adds. The judge model differs from the model judged and is checked against human labels. Results land here from day 2.
+
+## Scaling
+
+Services are stateless behind the gateway; state lives in each service's database and the queues. KEDA scales APIs on HTTP requests and workers on queue length, down to zero when idle. Events partitioned by patient id let consumers run in parallel without losing order. `make load` runs before every release and the numbers (requests per second, p95, error rate, replicas started, the bottleneck found and the fix) are recorded per service. The honest trade-off: microservices add network hops, eventual consistency and more to operate; this build pays that on purpose to show independent scaling, and controls it with the outbox, idempotent handlers, contract tests, tracing and chaos tests.
+
+## Apps
+
+| App | Who | What |
+| --- | --- | --- |
+| React Native (Expo) | Patients | Medicines and reminders, home readings, check-ins, a tracker for every open result or referral; works offline, never shows a booking as confirmed offline |
+| SMART on FHIR web app | Clinicians, inside Epic | The patient's CareLoop picture next to the chart; a structured chronic-care review form |
+| CDS Hooks cards | Clinicians, inside Epic | Care-gap alerts in the workflow |
+| Power Apps worklist and referral desk | Care team | Risk-sorted cases with the reason behind each flag; approvals through Power Automate |
+| Patient assistant | Patients | Answers from the patient's own plan and approved material, cited; hands over when unsure; red flags skip the model |
+
+## Repository layout
+
+```
+services/
+  shared/CareLoop.Platform/   health, telemetry, EF Core, messaging, outbox, inbox, log scrubber
+  care-record/                src/, tests/, Dockerfile
+  readings/
+  care-coordination/
+gateway/                      YARP, src/ and tests/, Dockerfile, chart
+templates/careloop-service/   dotnet new template that generates a service, tests, Dockerfile, chart
+deploy/
+  charts/<service>/           Helm charts
+  argocd/                     app of apps
+infra/                        Terraform: network, aks, postgres, messaging, registry, keyvault, observability, budget
+.github/workflows/            ci, terraform-plan, deploy
+.github/readme/<section>/     screenshots referenced below
+scripts/                      guards and the edge-case report
+evals/                        golden sets and thresholds (day 2)
+apps/mobile/                  React Native (day 2)
+Makefile                      the same command names in every product
+```
+
+## Running it
+
+Requirements: Docker, .NET 10 SDK, `make`. No cloud account and no internet beyond pulling images.
+
+```bash
+make up          # PostgreSQL, RabbitMQ, OpenTelemetry collector, gateway and services
+make seed        # deterministic synthetic personas and the canary record
+make test        # unit and integration tests (Testcontainers)
+make test-edge   # edge cases by ID
+make down        # stop and remove volumes
+```
+
+The gateway listens on `http://localhost:8080`; each service also exposes `/openapi/v1.json` and a health page at `/health/ready`.
+
+## How this was built
+
+Each step adds its screenshots under `.github/readme/<section>/`, with alt text saying what the image proves. The order follows the build order, and the decisions that matter are summarised with each step.
+
+### 00. Accounts
+
+Azure on a tenant the owner controls, two-step verification on, the Azure CLI signed in by device code, resource providers registered, resource names and regions decided (East US 2, paired with Central US). GitHub repository with triage labels, one milestone per phase and the day-1 tickets as issues.
+
+![Azure subscription active and owned, in the owner's own directory](.github/readme/00-accounts/01-azure-subscription-active.jpg)
+
+![Azure CLI signed in on the laptop through device code, with no password handled by any tool](.github/readme/00-accounts/02-azure-cli-signed-in.jpg)
+
+![Billing account with no charges before any resource exists, the baseline every later cost is compared with](.github/readme/00-accounts/03-billing-account-no-charges.jpg)
+
+### 00b. Epic on FHIR developer account and app registration
+
+Developer account created on open.epic, then the `CareLoop Clinician` app registered as a public SMART on FHIR client (PKCE, no client secret) for clinicians and administrative users, with 22 FHIR R4 read APIs, CDS Hooks as the outgoing API and a local redirect URI for development. Epic issues two client IDs; the non-production one targets the sandbox and is the one the code uses (`.env.example`).
+
+![Epic on FHIR developer account signed in, with no apps yet](.github/readme/04-epic-integration/01-epic-developer-account.jpg)
+
+![App registration with the FHIR APIs selected, CDS Hooks outgoing and the local redirect URI](.github/readme/04-epic-integration/02-epic-app-apis-and-redirect.jpg)
+
+![CareLoop Clinician created, showing the production and non-production client IDs Epic assigned](.github/readme/04-epic-integration/03-epic-app-created-client-ids.jpg)
+
+![Epic's open.epic MCP server documentation, a Streamable HTTP server that answers questions about Epic's APIs](.github/readme/04-epic-integration/04-open-epic-mcp-docs.jpg)
+
+**FHIR, SMART on FHIR and CDS Hooks in plain language.**
+
+- **FHIR (Fast Healthcare Interoperability Resources)** is HL7's standard for exchanging health data over HTTP as JSON. Everything is a *resource* with a fixed shape: `Patient` (demographics), `Condition` (a problem such as hypertension), `MedicationRequest` (a prescription), `Observation` (a measurement: blood pressure, glucose, a lab value), `AllergyIntolerance`, `CarePlan`, `Goal`, `Encounter` (a visit), `ServiceRequest` (an order or referral), `CareTeam`, `Practitioner`. Resources reference each other by id (`Observation.subject` points at `Patient/123`). Searching is a GET with parameters, for example `Observation?patient=123&category=vital-signs&date=ge2026-11-01`, and the answer is a `Bundle`. Codes come from standard terminologies: SNOMED CT for problems, LOINC for observations and labs, RxNorm for medicines, so "systolic blood pressure" is `8480-6` whichever vendor wrote it. R4 is the version Epic and the US Core profiles use; US Core narrows each resource to what US systems must support.
+- **Epic's flavour.** Epic exposes many of the same resources under different *contexts* (`Condition (Problems)` versus `Condition (Encounter Diagnosis)`); an app asks for exactly the contexts it needs, which is what the 22 incoming APIs above are. Epic uses its own ids, so a patient's FHIR id is never an MRN; CareLoop stores Epic's id alongside its own.
+- **SMART on FHIR** is how an app gets permission to read FHIR data on behalf of a signed-in user without ever seeing a password. It is OAuth 2.0 with healthcare rules. *EHR launch*: the clinician clicks CareLoop inside Epic, Epic opens the app with a `launch` token and the FHIR base URL; the app reads `/.well-known/smart-configuration` to find the authorise and token endpoints, redirects the browser to Epic's authorise endpoint with its client id, the requested *scopes* and a PKCE challenge; Epic shows consent, redirects back to the registered redirect URI with a code; the app exchanges the code (plus the PKCE verifier) for an access token and the *launch context* (`patient`, `encounter`, `fhirUser`). Scopes are of the form `patient/Observation.read` (data for the launched patient), `user/Patient.read` (whatever this user may see), `openid fhirUser` (who the user is) and `offline_access` (a refresh token). A *public client* like a browser app cannot keep a secret, so PKCE replaces the client secret; that is why no secret exists for this registration. Standalone launch is the same flow without the `launch` token, used for the patient-facing app.
+- **CDS Hooks** is the standard for a record system to *call out* to a decision support service at a moment in the clinician's workflow (a *hook*, such as `patient-view` or `order-select`). Epic sends a small JSON request with the context and optionally *prefetched* FHIR resources; the service answers with *cards* (a summary, a detail, a source, an indicator of info, warning or critical, and optional suggestions or links). CareLoop's care-gap service answers `patient-view` with cards such as "three home blood pressure readings above threshold since the last visit, open case in CareLoop" and a link that SMART-launches the app. Cards never carry patient identifiers beyond what Epic already sent.
+- **open.epic MCP.** Epic also runs a Model Context Protocol server at `https://mcp.open.epic.com` (Streamable HTTP) that returns open.epic documentation: API specifications, interface summaries, tutorials and FAQs. It handles no patient data and gives no guidance; it is a documentation tool for AI clients. It is registered in Claude Code as `open-epic` so the agent building this repository reads Epic's own specifications instead of guessing. It is distinct from Epic's *Connectors*, which let Epic's AI assistants call outside apps over MCP; CareLoop's Connector is a later section.
+
+### 01. Repository, CI and test harness
+
+The `Makefile` defines the fourteen standard commands; the ones that belong to later days say so and exit cleanly so `make test-all` stays honest. CI runs three jobs in order: guards (gitleaks, forbidden-file check, no AI attribution in commits), build and test with the edge-case table written to the job summary, then image build and vulnerability scan per service. Pre-commit hooks run the same guards on the laptop.
+
+Principles applied: a pipeline is the executable definition of done; a failing test must explain itself; what must never be committed is enforced by a check, not by discipline.
+
+### 02. Service platform and the first services
+
+In progress: shared platform library, `dotnet new careloop-service` template, `care-record`, `readings`, `care-coordination`, the gateway and Docker Compose. Screenshots and the edge-case table follow when they are green.
+
+### 03. Infrastructure as code and GitOps
+
+In progress: Terraform for the spoke network, AKS, PostgreSQL Flexible Server, Service Bus, Container Registry, Key Vault, monitoring and a budget; the plan workflow on pull requests and the deploy workflow on merge, both through OIDC; Argo CD app of apps.
+
+## Branches and releases
+
+`main` is protected: pull requests only, required checks, one approving review. One branch and one pull request per ticket, named `<issue>-<slug>`, with test results and screenshots in the description. Each phase ends with a tag and a `demo-YYYY-MM-DD` release carrying the demo video.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).

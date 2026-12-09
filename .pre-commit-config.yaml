@@ -4,13 +4,13 @@ repos:
   - repo: local
     hooks:
       - id: forbidden-files
-        name: no private or secret files tracked
+        name: no ignored or secret files tracked
         entry: scripts/check-forbidden-files.sh
         language: script
         pass_filenames: false
         always_run: true
-      - id: no-ai-attribution
-        name: no AI co-authors in the commit message
-        entry: scripts/check-no-ai-attribution.sh
-        language: script
+      - id: commit-message-policy
+        name: commit message policy
+        entry: bash -c '"$HOME/.config/git/hooks/commit-msg-policy.sh" "$@"' --
+        language: system
         stages: [commit-msg]

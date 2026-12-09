@@ -122,6 +122,10 @@ public sealed class IntegrationFixture : IAsyncLifetime
             return ExportResult.Success;
         }
     }
+
+    // IMessageBus is scoped; a scope kept for the fixture's lifetime gives tests one bus to publish from.
+    private IServiceScope? busScope;
+    public IMessageBus Bus() => (busScope ??= App.Services.CreateScope()).ServiceProvider.GetRequiredService<IMessageBus>();
 }
 
 /// <summary>A test-only event published through the service's own exchange and consumed back from a probe queue.</summary>

@@ -23,7 +23,7 @@ internal sealed class Harness(IntegrationFixture fixture)
 
     public async Task SendAsync(IEnumerable<IntegrationEvent> events)
     {
-        var endpoint = fixture.App.Services.GetRequiredService<IMessageBus>().EndpointFor(Inbox);
+        var endpoint = fixture.Bus().EndpointFor(Inbox);
         foreach (var @event in events)
         {
             await endpoint.SendAsync(@event);
