@@ -4,7 +4,7 @@ SHELL := /bin/bash
 DOTNET ?= $(shell command -v dotnet 2>/dev/null || echo $(HOME)/.dotnet/dotnet)
 COMPOSE := docker compose
 
-.PHONY: help new-service test-template up down seed test test-edge test-e2e test-contract eval chaos load cluster-up screenshots chain chain-bench deploy destroy test-all build
+.PHONY: help new-service test-template up down seed test test-edge test-e2e test-contract eval chaos load cluster-up screenshots chain chain-bench deploy destroy test-all build mobile test-mobile
 
 help: ## List commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -64,4 +64,10 @@ chain chain-bench: ## Fabric network (CareLoop v4, after the MVP)
 deploy destroy: ## Demo environment in Azure with Terraform (day 3)
 	@echo "day 3"; exit 0
 
-test-all: build test-template test test-edge test-e2e test-contract eval chaos ## Everything, as CI runs it
+mobile: ## Start the patient app with Expo (set EXPO_PUBLIC_API_URL to the gateway, default http://localhost:8080)
+	cd apps/mobile && npx expo start
+
+test-mobile: ## Patient app unit tests: red-flag rules, sync queue, conflict rules (no device needed)
+	cd apps/mobile && npx jest --ci
+
+test-all: build test-template test test-edge test-mobile test-e2e test-contract eval chaos ## Everything, as CI runs it
