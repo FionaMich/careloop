@@ -11,7 +11,7 @@ help: ## List commands
 
 up: ## Whole stack in Docker Compose with fakes for every outside service
 	$(COMPOSE) up --build -d
-	@echo "care-record: http://localhost:8081 (Scalar at /scalar)  rabbitmq: http://localhost:15672"
+	@echo "gateway: http://localhost:8080  care-record: 8081  readings: 8082  care-coordination: 8083  epic-integration: 8084  assistant: 8085  rabbitmq: http://localhost:15672"
 
 down: ## Stop the stack and drop its volumes
 	$(COMPOSE) down -v
@@ -43,8 +43,8 @@ test-e2e: ## End-to-end journeys (Playwright for the web app in mock mode; Maest
 test-contract: ## Pact contract tests between products
 	@echo "no contracts yet"; exit 0
 
-eval: ## AI evaluation suite against evals/thresholds.yaml
-	@echo "no assistant yet (day 2)"; exit 0
+eval: ## AI evaluation suite: evals/assistant/golden.jsonl against evals/thresholds.yaml, offline with the scripted model
+	$(DOTNET) test services/assistant/tests/CareLoop.Assistant.Tests/CareLoop.Assistant.Tests.csproj --filter-trait "Category=Eval" --output Detailed
 
 chaos: ## Fault injection with Toxiproxy
 	@echo "no chaos suite yet (day 3)"; exit 0
