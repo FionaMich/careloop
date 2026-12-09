@@ -1,0 +1,18 @@
+output "resource_group_name" { value = azurerm_resource_group.this.name }
+output "aks_name" { value = module.aks.name }
+output "acr_name" { value = module.registry.name }
+output "acr_login_server" { value = module.registry.login_server }
+output "key_vault_name" { value = module.keyvault.name }
+output "key_vault_uri" { value = module.keyvault.vault_uri }
+output "servicebus_fqdn" { value = module.messaging.fqdn }
+output "postgres_fqdn" { value = module.postgres.fqdn }
+
+output "service_identity_client_ids" {
+  description = "Put each value in the service chart as the azure.workload.identity/client-id annotation."
+  value       = { for k, v in azurerm_user_assigned_identity.service : k => v.client_id }
+}
+
+output "app_insights_connection_string" {
+  value     = module.observability.app_insights_connection_string
+  sensitive = true
+}

@@ -1,0 +1,49 @@
+# One Application per service, generated from the list below. Each points at the Helm chart
+# the service template produces in deploy/charts/<service>. The deploy workflow writes the
+# image tag into deploy/charts/<service>/values-dev.yaml, and Argo CD syncs the change.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: careloop-services
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - list:
+        elements:
+          - service: gateway
+          - service: care-record
+          - service: readings
+          - service: care-coordination
+          - service: epic-integration
+          - service: assistant
+  template:
+    metadata:
+      name: "careloop-{{ .service }}"
+      labels:
+        app.kubernetes.io/part-of: careloop
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/FionaMich/careloop.git
+        targetRevision: main
+        path: "deploy/charts/{{ .service }}"
+        helm:
+          ignoreMissingValueFiles: true
+          valueFiles:
+            - values.yaml
+            - values-dev.yaml
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: careloop
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+        managedNamespaceMetadata:
+          labels:
+            pod-security.kubernetes.io/enforce: baseline
+            pod-security.kubernetes.io/warn: restricted
