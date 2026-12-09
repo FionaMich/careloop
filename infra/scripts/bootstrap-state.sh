@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # FOR FIONA TO RUN BY HAND, once, from her own terminal after `az login`.
-# Claude Code and CI never run this script: it creates Azure resources.
+# Only a person runs this script, never CI: it creates Azure resources.
 #
 # Creates the Terraform state storage account and container, registers the resource providers
 # the CI identity is not allowed to register, and prints the values the workflows need.
