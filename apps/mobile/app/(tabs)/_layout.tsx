@@ -4,7 +4,7 @@ import { tokens as t, useTheme } from '../../src/theme';
 
 const TABS = [
   ['index', 'Today'],
-  ['medicines', 'Medicines'],
+  ['medicines', 'Medicine'],
   ['readings', 'Readings'],
   ['check-in', 'Check-in'],
   ['tracker', 'Tracker'],
