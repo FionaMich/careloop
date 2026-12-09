@@ -4,6 +4,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using Wolverine;
+using static CareLoop.Readings.Tests.Api;
+using CareLoop.Readings.Domain;
+using CareLoop.Readings.Api;
 
 namespace CareLoop.Readings.Tests;
 
@@ -43,6 +46,46 @@ public sealed class PlatformTests(IntegrationFixture fixture)
         var exported = Assert.Single(fixture.ExportedLogs, line => line.Contains(marker.ToString()));
         Assert.Contains(PatientDataScrubber.Redacted, exported);
         Assert.All(Canary.Values, canary => Assert.DoesNotContain(canary, exported, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    [Trait("Category", "EdgeCase")]
+    public async Task EC_MSG_003_outbox_survives_broker_outage()
+    {
+        using var client = fixture.App.CreateClient();
+        var patientId = Guid.NewGuid();
+        await fixture.EnrolAsync(patientId, Programme.Hypertension, Tier.High);
+
+        await fixture.SetBrokerRunningAsync(false);
+        try
+        {
+            var response = await client.PostReadingAsync(BloodPressure(patientId, 182, 112));
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            Assert.NotNull((await response.ReadRecordedAsync()).AlertId);
+            Assert.Contains((await client.AlertsAsync(patientId)), a => a.Status == AlertStatus.Raised);
+        }
+        finally
+        {
+            await fixture.SetBrokerRunningAsync(true);
+        }
+
+        var raised = await WaitForAsync(() => fixture.Published.OfType<AlertRaised>().Where(e => e.PatientId == patientId).ToList(), l => l.Count >= 1, TimeSpan.FromSeconds(90));
+        Assert.Single(raised);
+    }
+
+    private static async Task<T> WaitForAsync<T>(Func<T> read, Func<T, bool> done, TimeSpan timeout)
+    {
+        var deadline = DateTime.UtcNow + timeout;
+        while (true)
+        {
+            var value = read();
+            if (done(value) || DateTime.UtcNow > deadline)
+            {
+                return value;
+            }
+
+            await Task.Delay(200, Ct);
+        }
     }
 
     [Fact]
