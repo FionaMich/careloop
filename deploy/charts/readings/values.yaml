@@ -50,3 +50,9 @@ keda:
   prometheus:
     serverAddress: http://prometheus-server.monitoring:80
     requestsPerSecondPerReplica: "50"
+  # Adds a second trigger on the backlog of readings' RabbitMQ queue. The AMQP URI comes from the same Key Vault
+  # secret the service reads (RabbitMq__Uri), through a TriggerAuthentication.
+  rabbitmq:
+    enabled: false
+    queueName: readings.care-record
+    messagesPerReplica: "100"
