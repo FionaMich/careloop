@@ -56,7 +56,7 @@ export function PatientView() {
               <div key={x.id} className={`alert tone-${alertTone[x.status]}`}>
                 <div>
                   <strong>{kindLabel[x.kind]} threshold breached</strong>
-                  <p className="muted">Observed <span className="num">{x.observedValue}</span> across {x.readingIds.length} {x.readingIds.length === 1 ? 'reading' : 'readings'} · raised {shortDateTime(x.raisedAt)}</p>
+                  <p className="muted">Observed value <span className="num">{x.observedValue}</span> · {x.readingIds.length} {x.readingIds.length === 1 ? 'reading' : 'readings'} attached · raised {shortDateTime(x.raisedAt)}</p>
                 </div>
                 <Tag tone={alertTone[x.status]}>{x.status}</Tag>
               </div>
@@ -112,24 +112,6 @@ export function PatientView() {
           </Loaded>
         </Panel>
 
-        <Panel title="Medicines">
-          <Loaded remote={medicines} empty="No medicines recorded in CareLoop.">
-            {(ms) => (
-              <ul className="medicines">
-                {ms.map((m) => (
-                  <li key={m.id}>
-                    <div><strong>{m.name}</strong> <span className="num">{m.dose}</span></div>
-                    <div className="muted">
-                      {m.schedule === 'Fixed' ? m.timesOfDay.map((t) => t.slice(0, 5)).join(', ') : m.schedule === 'AsNeeded' ? 'As needed' : 'Tapering'}
-                      {m.highRisk && <> · <Tag tone="high">High risk</Tag></>}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Loaded>
-        </Panel>
-
         <Panel title="Epic chart" aside={<Loaded remote={epic}>{(e) => e.stale ? <Tag tone="medium">Stale</Tag> : <span className="muted">Read {shortDateTime(e.fetchedAt)}</span>}</Loaded>}>
           <Loaded remote={epic}>
             {(e) => (
@@ -146,6 +128,24 @@ export function PatientView() {
                   <dd>{e.allergies.length ? e.allergies.map((a) => <div key={a.display}>{a.display}</div>) : <span className="muted">None recorded</span>}</dd>
                 </dl>
               </>
+            )}
+          </Loaded>
+        </Panel>
+
+        <Panel title="Medicines">
+          <Loaded remote={medicines} empty="No medicines recorded in CareLoop.">
+            {(ms) => (
+              <ul className="medicines">
+                {ms.map((m) => (
+                  <li key={m.id}>
+                    <div><strong>{m.name}</strong> <span className="num">{m.dose}</span></div>
+                    <div className="muted">
+                      {m.schedule === 'Fixed' ? m.timesOfDay.map((t) => t.slice(0, 5)).join(', ') : m.schedule === 'AsNeeded' ? 'As needed' : 'Tapering'}
+                      {m.highRisk && <> · <Tag tone="high">High risk</Tag></>}
+                    </div>
+                  </li>
+                ))}
+              </ul>
             )}
           </Loaded>
         </Panel>
