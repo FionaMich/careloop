@@ -43,6 +43,8 @@ jobs:
           global-json-file: global.json
       - run: dotnet restore CareLoop.sln
       - run: dotnet build CareLoop.sln -c Release --no-restore --nologo
+      - name: service template generates a service that builds and a chart that meets the contract
+        run: templates/test.sh
       - name: unit and integration tests
         run: dotnet test --solution CareLoop.sln -c Release --no-build --report-xunit-trx --results-directory artifacts/tests
       - name: edge-case report

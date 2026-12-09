@@ -125,7 +125,7 @@ public static class CareLoopService
         return app.MapGroup("/v1");
     }
 
-    internal static void UseDatabase(DbContextOptionsBuilder db, string connectionString) =>
+    public static void UseDatabase(DbContextOptionsBuilder db, string connectionString) =>
         db.UseNpgsql(connectionString).UseSnakeCaseNamingConvention();
 
     private static void AddTelemetry(this WebApplicationBuilder builder, CareLoopServiceOptions options)

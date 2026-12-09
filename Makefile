@@ -4,7 +4,7 @@ SHELL := /bin/bash
 DOTNET ?= $(shell command -v dotnet 2>/dev/null || echo $(HOME)/.dotnet/dotnet)
 COMPOSE := docker compose
 
-.PHONY: help up down seed test test-edge test-e2e test-contract eval chaos load interview cluster-up screenshots chain chain-bench deploy destroy test-all build
+.PHONY: help new-service test-template up down seed test test-edge test-e2e test-contract eval chaos load interview cluster-up screenshots chain chain-bench deploy destroy test-all build
 
 help: ## List commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -15,6 +15,13 @@ up: ## Whole stack in Docker Compose with fakes for every outside service
 
 down: ## Stop the stack and drop its volumes
 	$(COMPOSE) down -v
+
+new-service: ## Generate a service from the template: make new-service NAME=kebab-name
+	@test -n "$(NAME)" || { echo "usage: make new-service NAME=kebab-name"; exit 1; }
+	./scripts/new-service.sh $(NAME)
+
+test-template: ## Generate a throwaway service from the template, build it and lint its chart
+	./templates/test.sh
 
 build: ## Build every .NET project
 	$(DOTNET) build CareLoop.sln -c Release --nologo
@@ -60,4 +67,4 @@ chain chain-bench: ## Fabric network (CareLoop v4, after the MVP)
 deploy destroy: ## Demo environment in Azure with Terraform (day 3)
 	@echo "day 3"; exit 0
 
-test-all: build test test-edge test-e2e test-contract eval chaos ## Everything, as CI runs it
+test-all: build test-template test test-edge test-e2e test-contract eval chaos ## Everything, as CI runs it
