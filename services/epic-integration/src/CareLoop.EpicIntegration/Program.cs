@@ -1,6 +1,8 @@
-using CareLoop.Platform;
 using CareLoop.EpicIntegration.Api;
 using CareLoop.EpicIntegration.Infrastructure;
+using CareLoop.Platform;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.Http.Resilience;
 
 if (await HealthProbe.RunIfRequestedAsync(args) is { } probeExitCode)
 {
@@ -9,6 +11,28 @@ if (await HealthProbe.RunIfRequestedAsync(args) is { } probeExitCode)
 
 var builder = WebApplication.CreateBuilder(args);
 builder.AddCareLoopService<EpicIntegrationDb>(new CareLoopServiceOptions { ServiceName = "epic-integration" });
+builder.Services.AddOptions<EpicOptions>().BindConfiguration("Epic").ValidateDataAnnotations().ValidateOnStart();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddMemoryCache();
+builder.Services.AddDataProtection().SetApplicationName("careloop-epic-integration");
+builder.Services.AddSingleton<TokenProtector>();
+builder.Services.AddScoped<EpicSync>();
+builder.Services.AddExceptionHandler<EpicExceptionHandler>();
+builder.Services.AddHostedService<PollingWorker>();
+
+// One resilient "epic" client for FHIR reads and the SMART endpoints: 10 s per attempt, 3 retries with jitter on
+// 5xx, 429 and transport errors (Retry-After honoured), circuit breaker over a 30 s window.
+var retryDelay = builder.Configuration.GetValue<TimeSpan?>("Epic:RetryDelay") ?? TimeSpan.FromSeconds(1);
+builder.Services.AddHttpClient("epic").AddStandardResilienceHandler(resilience =>
+{
+    resilience.AttemptTimeout.Timeout = TimeSpan.FromSeconds(10);
+    resilience.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(45);
+    resilience.Retry.MaxRetryAttempts = 3;
+    resilience.Retry.Delay = retryDelay;
+    resilience.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(30);
+});
+builder.Services.AddHttpClient<EpicFhirClient>("epic");
+builder.Services.AddHttpClient<SmartClient>("epic");
 
 var app = builder.Build();
 app.MapCareLoopDefaults().MapEpicIntegrationApi();
