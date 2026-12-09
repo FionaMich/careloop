@@ -8,8 +8,8 @@
 set -euo pipefail
 
 SUBSCRIPTION_ID="${SUBSCRIPTION_ID:-$(az account show --query id -o tsv)}"
-LOCATION="${LOCATION:-eastus2}"
-LOCATION_SHORT="${LOCATION_SHORT:-eus2}" # must match the naming map in infra/main.tf
+LOCATION="${LOCATION:-centralus}"
+LOCATION_SHORT="${LOCATION_SHORT:-cus}" # must match the naming map in infra/main.tf
 STATE_RG="rg-careloop-tfstate-${LOCATION_SHORT}"
 SUFFIX="$(printf '%s' "$SUBSCRIPTION_ID" | sha1sum | cut -c1-4)"
 STATE_SA="stcareloopstate${SUFFIX}"

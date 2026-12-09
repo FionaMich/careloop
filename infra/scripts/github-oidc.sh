@@ -15,8 +15,8 @@ set -euo pipefail
 
 REPO="${REPO:-FionaMich/careloop}"
 ENVIRONMENT="${ENVIRONMENT:-dev}"
-LOCATION="${LOCATION:-eastus2}"
-LOCATION_SHORT="${LOCATION_SHORT:-eus2}" # must match the naming map in infra/main.tf
+LOCATION="${LOCATION:-centralus}"
+LOCATION_SHORT="${LOCATION_SHORT:-cus}" # must match the naming map in infra/main.tf
 SUBSCRIPTION_ID="${SUBSCRIPTION_ID:-$(az account show --query id -o tsv)}"
 TENANT_ID="$(az account show --query tenantId -o tsv)"
 SUFFIX="$(printf '%s' "$SUBSCRIPTION_ID" | sha1sum | cut -c1-4)"
