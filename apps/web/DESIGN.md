@@ -15,3 +15,13 @@ Three production screens were studied through Screenrove before anything was dra
 - Motion is 150 ms on hover and focus only, and the token build zeroes it under `prefers-reduced-motion`.
 - Every screen carries the "Synthetic data" badge in the top bar, and the worklist shows no names: a clinician opens the patient view to see them.
 - Focus is a 2 px ring in the focus token; a skip link is the first focusable element.
+
+## Direction (from the unslop pass)
+
+- Product. A between-visit view of a chronic-care patient for the clinician who has their Epic chart open.
+- Character. Calm, exact, a little warm.
+- World. Paper charts and a quiet ward desk: warm paper, ink, one coral marker.
+- Moments. The reading tiles: one large tabular number per kind with its five previous values beneath it. The stale ribbon on the Epic chart.
+- Signature. The coral ring in the wordmark, echoed as the left rule on an open alert.
+
+Audit on 9 December 2026 found light slop only: an uppercase tracked eyebrow, a disabled primary button that read as a coral fill, an ambiguous alert line and a second panel row that did not share the first row's columns. All four were fixed; palette, type and layout kept.
