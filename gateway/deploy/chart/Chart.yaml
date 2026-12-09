@@ -1,0 +1,6 @@
+apiVersion: v2
+name: careloop-gateway
+description: CareLoop API gateway (YARP)
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
