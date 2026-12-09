@@ -93,8 +93,9 @@ public sealed class ReadingCommands(IDbContextOutbox<ReadingsDb> outbox, TimePro
         var metrics = reading.Observations.Select(o => o.Metric).ToArray();
         var thresholds = await Db.Thresholds
             .Where(t => programmes.Contains(t.Programme) && metrics.Contains(t.Metric))
-            .OrderBy(t => t.Metric).ThenBy(t => t.Programme)
             .ToListAsync(cancellationToken);
+        // The reading's own observation order decides which breach is reported: systolic before diastolic.
+        thresholds = thresholds.OrderBy(t => Array.IndexOf(metrics, t.Metric)).ThenBy(t => t.Programme).ToList();
         if (thresholds.Count == 0)
         {
             return null;
