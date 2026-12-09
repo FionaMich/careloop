@@ -1,0 +1,3 @@
+# Accepted findings, each with an owner note and an expiry so the gate re-arms by itself.
+# CVE-2026-136270 libc6 in mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled: fixed in 2.39-0ubuntu8.13, waiting for Microsoft's base image rebuild. Checked 2026-12-09.
+CVE-2026-136270 exp:2026-12-23
