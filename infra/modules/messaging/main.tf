@@ -1,0 +1,37 @@
+variable "name" {
+  description = "Globally unique namespace name."
+  type        = string
+}
+variable "location" { type = string }
+variable "resource_group_name" { type = string }
+variable "tags" { type = map(string) }
+
+variable "topics" {
+  description = "One topic per service event exchange. Consumers add their own subscriptions."
+  type        = list(string)
+}
+
+# Basic supports queues only. The services publish to topics, so Standard is the cheapest SKU that works.
+# Shared access keys are off: services authenticate with their workload identity.
+resource "azurerm_servicebus_namespace" "this" {
+  name                = var.name
+  location            = var.location
+  resource_group_name = var.resource_group_name
+  sku                 = "Standard"
+  local_auth_enabled  = false
+  minimum_tls_version = "1.2"
+  tags                = var.tags
+}
+
+# Duplicate detection backs the idempotent consumer rule; it needs a message id set by the outbox.
+resource "azurerm_servicebus_topic" "this" {
+  for_each                                = toset(var.topics)
+  name                                    = each.value
+  namespace_id                            = azurerm_servicebus_namespace.this.id
+  requires_duplicate_detection            = true
+  duplicate_detection_history_time_window = "PT10M"
+  default_message_ttl                     = "P1D"
+}
+
+output "id" { value = azurerm_servicebus_namespace.this.id }
+output "fqdn" { value = "${azurerm_servicebus_namespace.this.name}.servicebus.windows.net" }
