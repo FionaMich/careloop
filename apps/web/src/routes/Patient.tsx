@@ -1,5 +1,5 @@
 import { useParams } from 'react-router';
-import { api, type Alert, type Case, type Reading } from '../api';
+import { api, type Alert, type Case, type Reading, type ReadingKind } from '../api';
 import { ageOn, shortDate, shortDateTime, useRemote } from '../hooks';
 import { alertTone, caseStateLabel, kindLabel, Loaded, Panel, priorityTone, programmeLabel, reasonText, Tag } from '../ui';
 
@@ -112,20 +112,20 @@ export function PatientView() {
           </Loaded>
         </Panel>
 
-        <Panel title="Epic chart" aside={<Loaded remote={epic}>{(e) => e.stale ? <Tag tone="medium">Stale</Tag> : <span className="muted">Read {shortDateTime(e.fetchedAt)}</span>}</Loaded>}>
+        <Panel title="Epic chart" aside={<Loaded remote={epic}>{(e) => e.stale ? <Tag tone="medium">Stale</Tag> : <span className="muted">Read {shortDateTime(e.syncedAt)}</span>}</Loaded>}>
           <Loaded remote={epic}>
             {(e) => (
               <>
-                {e.stale && <p className="ribbon" role="status">Epic has not been read since {shortDateTime(e.fetchedAt)}. The chart may have changed; CareLoop will refresh it on the next poll.</p>}
+                {e.stale && <p className="ribbon" role="status">Epic has not been read since {shortDateTime(e.syncedAt)}. The chart may have changed; CareLoop will refresh it on the next poll.</p>}
                 <dl className="facts">
                   <dt>Problems</dt>
-                  <dd>{e.conditions.map((c) => <div key={c.display}>{c.display}{c.onset && <span className="muted"> · since {c.onset.slice(0, 4)}</span>}</div>)}</dd>
+                  <dd>{e.summary.conditions.map((c) => <div key={c.id}>{c.code.display ?? c.code.code}{c.onsetDate && <span className="muted"> · since {c.onsetDate.slice(0, 4)}</span>}</div>)}</dd>
                   <dt>Medications</dt>
-                  <dd>{e.medications.map((m) => <div key={m.display}>{m.display}</div>)}</dd>
+                  <dd>{e.summary.medications.map((m) => <div key={m.id}>{m.medication.display ?? m.medication.code}{m.dosage && <span className="muted"> · {m.dosage}</span>}</div>)}</dd>
                   <dt>Recent results</dt>
-                  <dd>{e.vitals.map((v) => <div key={v.display}>{v.display} <span className="num">{v.value}</span><span className="muted"> · {shortDate(v.effectiveAt)}</span></div>)}</dd>
+                  <dd>{e.summary.vitals.map((v) => <div key={v.loinc}>{kindLabel[v.name as ReadingKind] ?? v.name} <span className="num">{v.systolic != null ? `${v.systolic}/${v.diastolic}` : v.value}</span>{v.unit && <span className="muted"> {v.unit}</span>}{v.effectiveAt && <span className="muted"> · {shortDate(v.effectiveAt)}</span>}</div>)}</dd>
                   <dt>Allergies</dt>
-                  <dd>{e.allergies.length ? e.allergies.map((a) => <div key={a.display}>{a.display}</div>) : <span className="muted">None recorded</span>}</dd>
+                  <dd>{e.summary.allergies.length ? e.summary.allergies.map((a) => <div key={a.id}>{a.code.display ?? a.code.code}{a.criticality && <span className="muted"> · {a.criticality}</span>}</div>) : <span className="muted">None recorded</span>}</dd>
                 </dl>
               </>
             )}

@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useSearchParams } from 'react-router';
-import { api, ApiError } from '../api';
+import { api } from '../api';
 
 // Epic opens this route with ?iss=<FHIR base>&launch=<token>. The backend builds the authorize URL and keeps the
 // PKCE verifier and state; the browser only follows the redirect.
@@ -9,14 +9,9 @@ export function Launch() {
   const iss = params.get('iss');
   const launch = params.get('launch');
   const patientId = params.get('patientId') ?? '';
-  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!iss || !launch) return;
-    api.smartAuthorize(iss, launch, patientId).then(
-      ({ authorizeUrl }) => window.location.assign(authorizeUrl),
-      (e: unknown) => setError(e instanceof ApiError ? `${e.problem.title ?? 'Could not start the Epic sign-in'} (${e.status})` : 'Could not reach CareLoop. Check the gateway is running.'),
-    );
+    if (iss && launch) window.location.assign(api.smartAuthorizeUrl(iss, launch, patientId));
   }, [iss, launch, patientId]);
 
   if (!iss || !launch) {
@@ -38,8 +33,8 @@ export function Launch() {
   return (
     <div className="centre">
       <section className="panel notice" aria-live="polite">
-        <h1>{error ? 'Epic sign-in did not start' : 'Opening the patient in Epic'}</h1>
-        {error ? <p className="problem">{error}</p> : <p className="muted">Taking you to Epic to confirm access. This takes a moment.</p>}
+        <h1>Opening the patient in Epic</h1>
+        <p className="muted">Taking you to Epic to confirm access. This takes a moment.</p>
       </section>
     </div>
   );

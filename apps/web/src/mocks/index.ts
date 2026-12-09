@@ -51,22 +51,27 @@ export const cases: Case[] = [
     reasons: [{ id: 'r4', kind: 'ReferralOverdue', sourceId: 'ref-1', code: 'retinal-screening-overdue', observedAt: day(6, 9), alertClosed: false, acknowledged: false }] },
 ];
 
+const snomed = (code: string, display: string) => ({ system: 'http://snomed.info/sct', code, display });
+const rxnorm = (code: string, display: string) => ({ system: 'http://www.nlm.nih.gov/research/umls/rxnorm', code, display });
+const epicBp = (systolic: number, diastolic: number, effectiveAt: string) => ({ loinc: '85354-9', name: 'BloodPressure', value: null, systolic, diastolic, unit: 'mmHg', effectiveAt });
+const vital = (loinc: string, name: string, value: number, unit: string, effectiveAt: string) => ({ loinc, name, value, systolic: null, diastolic: null, unit, effectiveAt });
+
 export const epic: Record<string, EpicSummary> = {
-  [RUTH]: { patientId: RUTH, fetchedAt: day(2, 6), stale: true,
-    conditions: [{ display: 'Chronic heart failure (NYHA class II)', onset: '2021-02-10' }, { display: 'Atrial fibrillation', onset: '2020-11-03' }],
-    medications: [{ display: 'Warfarin 5 mg tablet, once daily' }, { display: 'Furosemide 40 mg tablet, once daily' }],
-    vitals: [{ display: 'INR', value: '2.4', effectiveAt: day(14) }, { display: 'Blood pressure', value: '126/80 mmHg', effectiveAt: day(14) }],
-    allergies: [{ display: 'Penicillin (rash)' }] },
-  [DANIEL]: { patientId: DANIEL, fetchedAt: day(0, 7), stale: false,
-    conditions: [{ display: 'Essential hypertension', onset: '2019-06-18' }],
-    medications: [{ display: 'Amlodipine 5 mg tablet, once daily' }],
-    vitals: [{ display: 'Blood pressure', value: '144/92 mmHg', effectiveAt: day(21) }],
-    allergies: [] },
-  [AMINA]: { patientId: AMINA, fetchedAt: day(0, 7), stale: false,
-    conditions: [{ display: 'Type 2 diabetes mellitus', onset: '2023-01-09' }],
-    medications: [{ display: 'Metformin 500 mg tablet, twice daily' }],
-    vitals: [{ display: 'HbA1c', value: '52 mmol/mol', effectiveAt: day(40) }],
-    allergies: [] },
+  [RUTH]: { patientId: RUTH, epicPatientId: 'eSYN0001', syncedAt: day(2, 6), stale: true, summary: {
+    conditions: [{ id: 'c1', code: snomed('84114007', 'Chronic heart failure (NYHA class II)'), clinicalStatus: 'active', onsetDate: '2021-02-10' }, { id: 'c2', code: snomed('49436004', 'Atrial fibrillation'), clinicalStatus: 'active', onsetDate: '2020-11-03' }],
+    medications: [{ id: 'mr1', medication: rxnorm('855332', 'Warfarin 5 mg tablet'), status: 'active', authoredOn: '2026-09-10', dosage: 'once daily' }, { id: 'mr2', medication: rxnorm('313988', 'Furosemide 40 mg tablet'), status: 'active', authoredOn: '2026-09-10', dosage: 'once daily' }],
+    vitals: [vital('29463-7', 'Weight', 71.0, 'kg', day(14)), epicBp(126, 80, day(14))],
+    allergies: [{ id: 'a1', code: snomed('91936005', 'Penicillin'), clinicalStatus: 'active', criticality: 'low' }] } },
+  [DANIEL]: { patientId: DANIEL, epicPatientId: 'eSYN0002', syncedAt: day(0, 7), stale: false, summary: {
+    conditions: [{ id: 'c3', code: snomed('59621000', 'Essential hypertension'), clinicalStatus: 'active', onsetDate: '2019-06-18' }],
+    medications: [{ id: 'mr3', medication: rxnorm('197361', 'Amlodipine 5 mg tablet'), status: 'active', authoredOn: '2026-10-01', dosage: 'once daily' }],
+    vitals: [epicBp(144, 92, day(21))],
+    allergies: [] } },
+  [AMINA]: { patientId: AMINA, epicPatientId: 'eSYN0003', syncedAt: day(0, 7), stale: false, summary: {
+    conditions: [{ id: 'c4', code: snomed('44054006', 'Type 2 diabetes mellitus'), clinicalStatus: 'active', onsetDate: '2023-01-09' }],
+    medications: [{ id: 'mr4', medication: rxnorm('861007', 'Metformin 500 mg tablet'), status: 'active', authoredOn: '2026-10-01', dosage: 'twice daily' }],
+    vitals: [vital('2339-0', 'Glucose', 7.8, 'mmol/L', day(40)), vital('8867-4', 'HeartRate', 72, '/min', day(40))],
+    allergies: [] } },
 };
 
 type Handler = (m: RegExpMatchArray, url: URL) => unknown | undefined;
@@ -82,7 +87,6 @@ const routes: [RegExp, Handler][] = [
   [/\/care-coordination\/v1\/worklist$/, () => cases],
   [/\/care-coordination\/v1\/cases\/([^/]+)$/, (m) => cases.find((c) => c.id === m[1])],
   [/\/epic-integration\/v1\/patients\/([^/]+)\/epic\/summary$/, (m) => epic[m[1]]],
-  [/\/epic-integration\/v1\/smart\/authorize$/, (_, url) => ({ authorizeUrl: `${location.origin}/smart/callback?code=mock-code&state=${encodeURIComponent(url.searchParams.get('patientId') || RUTH)}` })],
   [/\/epic-integration\/v1\/smart\/callback$/, (_, url) => ({ patientId: url.searchParams.get('state') })],
 ];
 
