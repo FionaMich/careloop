@@ -37,6 +37,12 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{747E254A
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CareLoop.Gateway.Tests", "gateway\tests\CareLoop.Gateway.Tests\CareLoop.Gateway.Tests.csproj", "{61F1F25F-2E7E-4723-815A-ED16EE082DBD}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "epic-integration", "epic-integration", "{8E7EB79A-4361-71C2-4BDC-82BACA46460C}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CareLoop.EpicIntegration", "services\epic-integration\src\CareLoop.EpicIntegration\CareLoop.EpicIntegration.csproj", "{7C577DD7-3AEA-487C-8129-085EAB51B7EF}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CareLoop.EpicIntegration.Tests", "services\epic-integration\tests\CareLoop.EpicIntegration.Tests\CareLoop.EpicIntegration.Tests.csproj", "{2AE1726D-BFDC-44C5-8586-2ED74EF004DE}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -167,6 +173,30 @@ Global
 		{61F1F25F-2E7E-4723-815A-ED16EE082DBD}.Release|x64.Build.0 = Release|Any CPU
 		{61F1F25F-2E7E-4723-815A-ED16EE082DBD}.Release|x86.ActiveCfg = Release|Any CPU
 		{61F1F25F-2E7E-4723-815A-ED16EE082DBD}.Release|x86.Build.0 = Release|Any CPU
+		{7C577DD7-3AEA-487C-8129-085EAB51B7EF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{7C577DD7-3AEA-487C-8129-085EAB51B7EF}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{7C577DD7-3AEA-487C-8129-085EAB51B7EF}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{7C577DD7-3AEA-487C-8129-085EAB51B7EF}.Debug|x64.Build.0 = Debug|Any CPU
+		{7C577DD7-3AEA-487C-8129-085EAB51B7EF}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{7C577DD7-3AEA-487C-8129-085EAB51B7EF}.Debug|x86.Build.0 = Debug|Any CPU
+		{7C577DD7-3AEA-487C-8129-085EAB51B7EF}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{7C577DD7-3AEA-487C-8129-085EAB51B7EF}.Release|Any CPU.Build.0 = Release|Any CPU
+		{7C577DD7-3AEA-487C-8129-085EAB51B7EF}.Release|x64.ActiveCfg = Release|Any CPU
+		{7C577DD7-3AEA-487C-8129-085EAB51B7EF}.Release|x64.Build.0 = Release|Any CPU
+		{7C577DD7-3AEA-487C-8129-085EAB51B7EF}.Release|x86.ActiveCfg = Release|Any CPU
+		{7C577DD7-3AEA-487C-8129-085EAB51B7EF}.Release|x86.Build.0 = Release|Any CPU
+		{2AE1726D-BFDC-44C5-8586-2ED74EF004DE}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{2AE1726D-BFDC-44C5-8586-2ED74EF004DE}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{2AE1726D-BFDC-44C5-8586-2ED74EF004DE}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{2AE1726D-BFDC-44C5-8586-2ED74EF004DE}.Debug|x64.Build.0 = Debug|Any CPU
+		{2AE1726D-BFDC-44C5-8586-2ED74EF004DE}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{2AE1726D-BFDC-44C5-8586-2ED74EF004DE}.Debug|x86.Build.0 = Debug|Any CPU
+		{2AE1726D-BFDC-44C5-8586-2ED74EF004DE}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{2AE1726D-BFDC-44C5-8586-2ED74EF004DE}.Release|Any CPU.Build.0 = Release|Any CPU
+		{2AE1726D-BFDC-44C5-8586-2ED74EF004DE}.Release|x64.ActiveCfg = Release|Any CPU
+		{2AE1726D-BFDC-44C5-8586-2ED74EF004DE}.Release|x64.Build.0 = Release|Any CPU
+		{2AE1726D-BFDC-44C5-8586-2ED74EF004DE}.Release|x86.ActiveCfg = Release|Any CPU
+		{2AE1726D-BFDC-44C5-8586-2ED74EF004DE}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -184,5 +214,7 @@ Global
 		{D1FD90CE-057B-434F-92FF-1F496ED09A9C} = {F8691A4F-CEDB-1E15-E612-3146EE04F3E3}
 		{747E254A-7AC1-E0C1-3AD5-59495EC00E1B} = {E7BDDBC6-9FD1-D1D7-ACD8-2C4F8E3D2461}
 		{61F1F25F-2E7E-4723-815A-ED16EE082DBD} = {747E254A-7AC1-E0C1-3AD5-59495EC00E1B}
+		{7C577DD7-3AEA-487C-8129-085EAB51B7EF} = {8E7EB79A-4361-71C2-4BDC-82BACA46460C}
+		{2AE1726D-BFDC-44C5-8586-2ED74EF004DE} = {8E7EB79A-4361-71C2-4BDC-82BACA46460C}
 	EndGlobalSection
 EndGlobal

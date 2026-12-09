@@ -1,6 +1,19 @@
 # Local stack: `make up`, `make seed`, `make down`. Passwords here are local-only defaults for synthetic data.
 name: careloop
 
+x-epic-integration-env: &epic-integration-env
+  ASPNETCORE_ENVIRONMENT: Development
+  ConnectionStrings__Database: Host=postgres;Database=epic_integration;Username=epic_integration_app_rw;Password=epic_integration_app_local
+  ConnectionStrings__Migrations: Host=postgres;Database=epic_integration;Username=epic_integration_migrator;Password=epic_integration_migrator_local
+  RABBITMQ__URI: amqp://guest:guest@rabbitmq:5672
+  MigrateOnStartup: "true"
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+  CANARY_VALUES: ""
+  # The sandbox client id is public (PKCE, no secret). Polling stays off locally: the SMART sign-in needs a browser.
+  Epic__ClientId: 6a3c23e8-e3be-4e3a-b2d5-7acc490fb547
+  Epic__RedirectUri: http://localhost:5173/smart/callback
+  Epic__Polling__Enabled: "false"
+
 x-care-record-env: &care-record-env
   ASPNETCORE_ENVIRONMENT: Development
   ConnectionStrings__Database: Host=postgres;Database=care_record;Username=care_record_app_rw;Password=care_record_app_local
@@ -17,7 +30,7 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres_local
       # One database and one pair of logins per service; add a service here when it gets a database.
-      SERVICE_DATABASES: care_record
+      SERVICE_DATABASES: care_record epic_integration
     volumes:
       - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
       - ./infra/postgres/service-roles.sql:/sql/service-roles.sql:ro
@@ -58,6 +71,22 @@ services:
     environment: *care-record-env
     ports:
       - "8081:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      otel-collector:
+        condition: service_started
+
+  epic-integration:
+    build:
+      context: .
+      dockerfile: services/epic-integration/Dockerfile
+    image: careloop/epic-integration:local
+    environment: *epic-integration-env
+    ports:
+      - "8084:8080"
     depends_on:
       postgres:
         condition: service_healthy
