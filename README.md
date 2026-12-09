@@ -347,6 +347,26 @@ Principles applied: the device is a data store, so it holds the minimum, encrypt
 
 </details>
 
+<details>
+<summary><strong>11. Patient assistant</strong>: safety gate first, grounded answers, claim-by-claim verification, every call logged</summary>
+
+The `assistant` service answers a patient's question from their own care plan, readings and a small approved corpus, and nothing else. The order of work is the point:
+
+1. **Safety gate before any model.** Red flags (chest pain, stroke signs, trouble breathing, fainting, self-harm, glucose under 3 or over 25, blood pressure over 180/120) return the emergency text with the configured number and never reach a model. Warfarin, insulin dosing, tapering, missed or extra doses return a handover to the care team. Nineteen gate cases are tested.
+2. **Minimum necessary context.** The model sees the question after identifier scrubbing, the care plan as tagged facts (programmes, medicines, doses, schedules, high-risk flags, alert and case states), recent readings by date, and at most three corpus sections after an injection filter. No name, record number, email, birth date, staff free text or conversation history.
+3. **Answer, then verify.** A second call receives the same sources and the numbered candidate sentences and returns a strict JSON array of booleans. A sentence with no supporting source is removed; an answer with nothing left becomes a handover.
+4. **Every call logged, never the text.** The `ai_events` table keeps ids, role, model, provider, region, token counts, latency, outcome and source tags. Both calls carry `inference_geo: us` and a `max_tokens` cap; the model per role comes from one `ModelFor(role)` function. Audit rows survive a conversation delete.
+
+Claude is called through the official Anthropic C# SDK. Microsoft Agent Framework was evaluated and deferred: there is no tool loop yet, and the per-request governance is simplest on the SDK's own request parameters; the model gateway interface is the seam to add it later.
+
+![Terminal output of the assistant smoke test: one live question answered in five sentences, each cited to the home blood pressure corpus section, with the answer and verify calls both on claude-opus-5-5 in the US region and their token counts and latency](.github/readme/11-assistant/01-live-smoke.jpg)
+
+Tests: 45 in total. 35 unit tests cover the gate, the must-refuse cases (a diagnosis, stopping a medicine, missed-dose advice), the injection filter, verdict parsing and the exact request parameters; 9 integration tests cover the conversation API against real Postgres and RabbitMQ, including another patient's conversation answering 404 and a missing session header answering 401; one evaluation test runs a 20-item golden set against `evals/thresholds.yaml` with a scripted model (20 of 20 on outcome, source recall and must-not-contain) and is what `make eval` runs. Edge cases EC-AI-001 to EC-AI-004 each have a named test. The tests found two real bugs before any live call: the sentence splitter attached a trailing citation tag to the next sentence, which would have failed every verification, and the SDK's model enum serialised as quoted JSON in the audit row.
+
+Principles applied: identity from the session, never from the model; refuse by rule before you reason by model; verify claim by claim and drop what is unsupported; log what happened, not what was said.
+
+</details>
+
 ## Branches and releases
 
 `main` is protected: pull requests only, required checks, one approving review. One branch and one pull request per ticket, named `<issue>-<slug>`, with test results and screenshots in the description. Each phase ends with a tag and a `demo-YYYY-MM-DD` release carrying the demo video.
