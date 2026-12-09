@@ -19,4 +19,27 @@ spec:
         serverAddress: {{ .Values.keda.prometheus.serverAddress }}
         query: sum(rate(http_server_request_duration_seconds_count{service_name="{{ .Chart.Name }}"}[1m]))
         threshold: {{ .Values.keda.prometheus.requestsPerSecondPerReplica | quote }}
+    {{- if .Values.keda.rabbitmq.enabled }}
+    - type: rabbitmq
+      metadata:
+        protocol: amqp
+        mode: QueueLength
+        queueName: {{ .Values.keda.rabbitmq.queueName }}
+        value: {{ .Values.keda.rabbitmq.messagesPerReplica | quote }}
+      authenticationRef:
+        name: {{ .Chart.Name }}-rabbitmq
+    {{- end }}
+{{- if .Values.keda.rabbitmq.enabled }}
+---
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: {{ .Chart.Name }}-rabbitmq
+  labels: {{- include "service.labels" . | nindent 4 }}
+spec:
+  secretTargetRef:
+    - parameter: host
+      name: {{ required "existingSecret is required for the RabbitMQ trigger" .Values.existingSecret }}
+      key: RabbitMq__Uri
+{{- end }}
 {{- end }}

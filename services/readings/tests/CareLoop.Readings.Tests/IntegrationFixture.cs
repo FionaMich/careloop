@@ -1,6 +1,9 @@
 using System.Collections.Concurrent;
 using CareLoop.Platform.Messaging;
+using CareLoop.Readings.Api;
+using CareLoop.Readings.Domain;
 using CareLoop.Readings.Infrastructure;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -13,9 +16,14 @@ using Testcontainers.RabbitMq;
 using Wolverine;
 using Wolverine.RabbitMQ;
 
-[assembly: AssemblyFixture(typeof(CareLoop.Readings.Tests.IntegrationFixture))]
-
 namespace CareLoop.Readings.Tests;
+
+// A collection rather than an assembly fixture, so the pure domain tests run without Docker.
+[CollectionDefinition(Name)]
+public sealed class IntegrationCollection : ICollectionFixture<IntegrationFixture>
+{
+    public const string Name = "integration";
+}
 
 /// <summary>
 /// One real Postgres and one real RabbitMQ for the whole test run. The service connects as its least-privilege
@@ -42,7 +50,12 @@ public sealed class IntegrationFixture : IAsyncLifetime
 
     public ProbeLedger Probe { get; } = new();
 
+    /// <summary>Every event the service published to its own exchange, as consumed back from the probe queue.</summary>
+    public ConcurrentQueue<IntegrationEvent> Published { get; } = new();
+
     public WebApplicationFactory<Program> App => factory ?? throw new InvalidOperationException("Fixture not started");
+
+    public string RabbitMqUri => rabbitMq.GetConnectionString();
 
     public string AppConnectionString => ConnectionString($"{Database}_app_rw", AppPassword);
 
@@ -74,6 +87,7 @@ public sealed class IntegrationFixture : IAsyncLifetime
                 services.ConfigureOpenTelemetryLoggerProvider(logs =>
                     logs.AddProcessor(new SimpleLogRecordExportProcessor(new CapturingExporter(ExportedLogs))));
                 services.AddSingleton(Probe);
+                services.AddSingleton(Published);
                 services.ConfigureWolverine(opts =>
                 {
                     opts.Discovery.IncludeAssembly(typeof(IntegrationFixture).Assembly);
@@ -93,6 +107,27 @@ public sealed class IntegrationFixture : IAsyncLifetime
         }
 
         await Task.WhenAll(postgres.DisposeAsync().AsTask(), rabbitMq.DisposeAsync().AsTask());
+    }
+
+    /// <summary>Applies an enrolment through the service's own handler, inline, as if care-record had published it.</summary>
+    public async Task EnrolAsync(Guid patientId, Programme programme, Tier tier = Tier.Medium) =>
+        await App.Services.GetRequiredService<IMessageBus>().InvokeAsync(new PatientEnrolled(patientId, Guid.NewGuid(), programme, tier));
+
+    public async Task<T> QueryAsync<T>(Func<ReadingsDb, Task<T>> query)
+    {
+        await using var scope = App.Services.CreateAsyncScope();
+        return await query(scope.ServiceProvider.GetRequiredService<ReadingsDb>());
+    }
+
+    /// <summary>Polls until a consumer has recorded the event in processed_events.</summary>
+    public async Task WaitUntilProcessedAsync(Guid eventId, CancellationToken cancellationToken)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(30);
+        while (!await QueryAsync(db => db.Set<ProcessedEvent>().AnyAsync(p => p.EventId == eventId, cancellationToken)))
+        {
+            Assert.True(DateTime.UtcNow < deadline, $"event {eventId} was not processed within 30 seconds");
+            await Task.Delay(100, cancellationToken);
+        }
     }
 
     private string ConnectionString(string user, string password) =>
@@ -158,4 +193,13 @@ public static class ProbeEventHandler
 
         ledger.RecordApplied();
     }
+}
+
+public static class PublishedEventCapture
+{
+    public static void Handle(ReadingRecorded message, ConcurrentQueue<IntegrationEvent> published) => published.Enqueue(message);
+
+    public static void Handle(AlertRaised message, ConcurrentQueue<IntegrationEvent> published) => published.Enqueue(message);
+
+    public static void Handle(AlertClosed message, ConcurrentQueue<IntegrationEvent> published) => published.Enqueue(message);
 }
