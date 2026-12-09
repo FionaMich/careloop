@@ -13,3 +13,5 @@ node_modules/
 __pycache__/
 .expo/
 *.log
+artifacts/
+TestResults/

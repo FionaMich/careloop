@@ -1,19 +1,27 @@
 SHELL := /bin/bash
+.SHELLFLAGS := -eo pipefail -c
 .DEFAULT_GOAL := help
 DOTNET ?= $(shell command -v dotnet 2>/dev/null || echo $(HOME)/.dotnet/dotnet)
 COMPOSE := docker compose
 
-.PHONY: help up down seed test test-edge test-e2e test-contract eval chaos load cluster-up screenshots chain chain-bench deploy destroy test-all build
+.PHONY: help new-service test-template up down seed test test-edge test-e2e test-contract eval chaos load cluster-up screenshots chain chain-bench deploy destroy test-all build
 
 help: ## List commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
 
 up: ## Whole stack in Docker Compose with fakes for every outside service
 	$(COMPOSE) up --build -d
-	@echo "gateway: http://localhost:8080  care-record: http://localhost:8081  readings: http://localhost:8082  rabbitmq: http://localhost:15672"
+	@echo "care-record: http://localhost:8081 (Scalar at /scalar)  rabbitmq: http://localhost:15672"
 
 down: ## Stop the stack and drop its volumes
 	$(COMPOSE) down -v
+
+new-service: ## Generate a service from the template: make new-service NAME=kebab-name
+	@test -n "$(NAME)" || { echo "usage: make new-service NAME=kebab-name"; exit 1; }
+	./scripts/new-service.sh $(NAME)
+
+test-template: ## Generate a throwaway service from the template, build it and lint its chart
+	./templates/test.sh
 
 build: ## Build every .NET project
 	$(DOTNET) build CareLoop.sln -c Release --nologo
@@ -22,10 +30,11 @@ seed: ## Deterministic synthetic personas and canary records (stack must be up)
 	$(COMPOSE) run --rm seed
 
 test: ## Unit and integration tests (Testcontainers starts real Postgres and RabbitMQ)
-	$(DOTNET) test CareLoop.sln --nologo --logger "trx;LogFileName=test.trx" --results-directory artifacts/tests
+	$(DOTNET) test --solution CareLoop.sln --report-xunit-trx --results-directory artifacts/tests
 
 test-edge: ## Only the edge-case tests, printed as a table of IDs
-	$(DOTNET) test CareLoop.sln --nologo --filter "Category=EdgeCase" --logger "console;verbosity=normal" | tee artifacts/edge-cases.log
+	@mkdir -p artifacts
+	$(DOTNET) test --solution CareLoop.sln --filter-trait "Category=EdgeCase" --output Detailed --ignore-exit-code 8 | tee artifacts/edge-cases.log
 	@./scripts/edge-case-report.sh artifacts/edge-cases.log
 
 test-e2e: ## End-to-end journeys (Playwright for web, Maestro for mobile)
@@ -55,4 +64,4 @@ chain chain-bench: ## Fabric network (CareLoop v4, after the MVP)
 deploy destroy: ## Demo environment in Azure with Terraform (day 3)
 	@echo "day 3"; exit 0
 
-test-all: build test test-edge test-e2e test-contract eval chaos ## Everything, as CI runs it
+test-all: build test-template test test-edge test-e2e test-contract eval chaos ## Everything, as CI runs it
