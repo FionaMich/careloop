@@ -44,7 +44,7 @@ public sealed class IntegrationFixture : IAsyncLifetime
         .WithReuse(true)
         .Build();
 
-    private readonly RabbitMqContainer rabbitMq = new RabbitMqBuilder("rabbitmq:4-management").WithTmpfsMount("/var/lib/rabbitmq").WithReuse(true).Build();
+    private readonly RabbitMqContainer rabbitMq = new RabbitMqBuilder("rabbitmq:4-management").WithTmpfsMount("/var/lib/rabbitmq").WithLabel("careloop.service", "servicename-kebab").WithReuse(true).Build();
 
     private WebApplicationFactory<Program>? factory;
 
