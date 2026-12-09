@@ -11,7 +11,7 @@ help: ## List commands
 
 up: ## Whole stack in Docker Compose with fakes for every outside service
 	$(COMPOSE) up --build -d
-	@echo "gateway: http://localhost:8080  care-record: http://localhost:8081  readings: http://localhost:8082  rabbitmq: http://localhost:15672"
+	@echo "care-record: http://localhost:8081 (Scalar at /scalar)  rabbitmq: http://localhost:15672"
 
 down: ## Stop the stack and drop its volumes
 	$(COMPOSE) down -v
