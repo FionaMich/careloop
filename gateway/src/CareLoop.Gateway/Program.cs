@@ -9,6 +9,17 @@ using Yarp.ReverseProxy.Forwarder;
 using Yarp.ReverseProxy.Configuration;
 using Yarp.ReverseProxy.Model;
 
+if (args.Contains("--healthcheck"))
+{
+    try
+    {
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
+        return (await http.GetAsync("http://127.0.0.1:8080/health/live")).IsSuccessStatusCode ? 0 : 1;
+    }
+    catch (HttpRequestException) { return 1; }
+    catch (TaskCanceledException) { return 1; }
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
 builder.WebHost.ConfigureKestrel(o =>
@@ -128,6 +139,7 @@ app.MapReverseProxy(proxy => proxy.Use(async (ctx, next) =>
 }));
 
 app.Run();
+return 0;
 
 public static class Gateway
 {
