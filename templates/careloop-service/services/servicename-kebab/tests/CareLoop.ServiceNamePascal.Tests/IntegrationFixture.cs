@@ -28,6 +28,10 @@ public sealed class IntegrationCollection : ICollectionFixture<IntegrationFixtur
 /// </summary>
 public sealed class IntegrationFixture : IAsyncLifetime
 {
+    // Containers are reused across runs (WithReuse) and kept in RAM (tmpfs); Ryuk would delete them, and each container
+    // create costs minutes on a shingled laptop disk. Run `docker rm -f $(docker ps -aq --filter label=org.testcontainers)` to reset.
+    static IntegrationFixture() => Environment.SetEnvironmentVariable("TESTCONTAINERS_RYUK_DISABLED", "true");
+
     public const string Database = "servicename_snake";
     public const string ProbeQueue = "servicename-kebab.probe";
     private const string AppPassword = "app-test";
@@ -35,12 +39,12 @@ public sealed class IntegrationFixture : IAsyncLifetime
 
     private readonly PostgreSqlContainer postgres = new PostgreSqlBuilder("postgres:17")
         .WithDatabase(Database)
-        .WithResourceMapping(FilePath.Of("service-roles.sql"), DirectoryPath.Of("/sql/"))
         // Test data is thrown away, so it lives in memory: no disk syncs, much faster on a laptop disk.
         .WithTmpfsMount("/var/lib/postgresql/data")
+        .WithReuse(true)
         .Build();
 
-    private readonly RabbitMqContainer rabbitMq = new RabbitMqBuilder("rabbitmq:4-management").WithTmpfsMount("/var/lib/rabbitmq").Build();
+    private readonly RabbitMqContainer rabbitMq = new RabbitMqBuilder("rabbitmq:4-management").WithTmpfsMount("/var/lib/rabbitmq").WithReuse(true).Build();
 
     private WebApplicationFactory<Program>? factory;
 
@@ -58,6 +62,8 @@ public sealed class IntegrationFixture : IAsyncLifetime
         // Sequential on purpose: parallel first starts race to create the Testcontainers reaper container.
         await postgres.StartAsync();
         await rabbitMq.StartAsync();
+        // Copied after start, not at create time, so a reused container gets the current script too.
+        await postgres.CopyAsync(await File.ReadAllBytesAsync("service-roles.sql"), "/sql/service-roles.sql");
         var roles = await postgres.ExecAsync(
         [
             "psql", "-U", "postgres", "-d", Database,
