@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # FOR FIONA TO RUN BY HAND, once, after bootstrap-state.sh, from her own terminal after `az login`.
-# Claude Code and CI never run this script: it creates identities and role assignments.
+# Only a person runs this script, never CI: it creates identities and role assignments.
 #
 # Sets up OIDC federation between GitHub Actions and Azure, so no cloud key is ever stored:
 #   careloop-gh-plan    trusted by pull requests;  read-only (Reader, state Blob Data Reader)

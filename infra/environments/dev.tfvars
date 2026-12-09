@@ -3,7 +3,7 @@
 # (the workflows read them from GitHub repository variables).
 
 environment = "dev"
-location    = "eastus2"
+location    = "centralus"
 
 # Checked 2026-12-09 with the az CLI on the trial subscription: in eastus2 the B-series sizes are
 # restricted and so is PostgreSQL Flexible Server ("Subscriptions are restricted from provisioning
