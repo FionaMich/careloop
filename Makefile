@@ -43,8 +43,8 @@ test-e2e: ## End-to-end journeys (Playwright for web, Maestro for mobile)
 test-contract: ## Pact contract tests between products
 	@echo "no contracts yet"; exit 0
 
-eval: ## AI evaluation suite against evals/thresholds.yaml
-	@echo "no assistant yet (day 2)"; exit 0
+eval: ## AI evaluation suite: evals/assistant/golden.jsonl against evals/thresholds.yaml, offline with the scripted model
+	$(DOTNET) test services/assistant/tests/CareLoop.Assistant.Tests/CareLoop.Assistant.Tests.csproj --filter-trait "Category=Eval" --output Detailed
 
 chaos: ## Fault injection with Toxiproxy
 	@echo "no chaos suite yet (day 3)"; exit 0
