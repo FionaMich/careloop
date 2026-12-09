@@ -208,6 +208,8 @@ Developer account created on open.epic, then the `CareLoop Clinician` app regist
 
 The `Makefile` defines the standard commands; the ones that belong to later days say so and exit cleanly so `make test-all` stays honest. CI runs three jobs in order: guards (gitleaks, forbidden-file check, no AI attribution in commits), build and test with the edge-case table written to the job summary, then image build and vulnerability scan per service. Pre-commit hooks run the same guards on the laptop.
 
+![GitHub Actions run 15 on main, all green: guards in 7 seconds, build and test in under two minutes, then four container images built and scanned, 3 minutes 15 seconds in total](.github/readme/01-repo-ci/01-ci-green.jpg)
+
 Principles applied: a pipeline is the executable definition of done; a failing test must explain itself; what must never be committed is enforced by a check, not by discipline.
 
 </details>
