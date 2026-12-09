@@ -101,9 +101,17 @@ public sealed class IntegrationFixture : IAsyncLifetime
 
     public async ValueTask DisposeAsync()
     {
+        busScope?.Dispose();
         if (factory is not null)
         {
-            await factory.DisposeAsync();
+            try
+            {
+                await factory.DisposeAsync();
+            }
+            catch (OperationCanceledException)
+            {
+                // The host's in-flight export is cancelled by shutdown; the containers below are what must be freed.
+            }
         }
 
         await Task.WhenAll(postgres.DisposeAsync().AsTask(), rabbitMq.DisposeAsync().AsTask());
@@ -111,7 +119,7 @@ public sealed class IntegrationFixture : IAsyncLifetime
 
     /// <summary>Applies an enrolment through the service's own handler, inline, as if care-record had published it.</summary>
     public async Task EnrolAsync(Guid patientId, Programme programme, Tier tier = Tier.Medium) =>
-        await App.Services.GetRequiredService<IMessageBus>().InvokeAsync(new PatientEnrolled(patientId, Guid.NewGuid(), programme, tier));
+        await Bus().InvokeAsync(new PatientEnrolled(patientId, Guid.NewGuid(), programme, tier));
 
     public async Task<T> QueryAsync<T>(Func<ReadingsDb, Task<T>> query)
     {
@@ -157,6 +165,10 @@ public sealed class IntegrationFixture : IAsyncLifetime
             return ExportResult.Success;
         }
     }
+
+    // IMessageBus is scoped; a scope kept for the fixture's lifetime gives tests one bus to publish from.
+    private IServiceScope? busScope;
+    public IMessageBus Bus() => (busScope ??= App.Services.CreateScope()).ServiceProvider.GetRequiredService<IMessageBus>();
 }
 
 /// <summary>A test-only event published through the service's own exchange and consumed back from a probe queue.</summary>

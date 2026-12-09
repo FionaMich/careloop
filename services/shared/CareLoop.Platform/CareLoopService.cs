@@ -59,6 +59,8 @@ public static class CareLoopService
         builder.AddTelemetry(options);
 
         builder.Services.AddProblemDetails();
+        // A malformed body is the caller's fault: answer 400 in every environment instead of throwing in Development.
+        builder.Services.Configure<Microsoft.AspNetCore.Routing.RouteHandlerOptions>(o => o.ThrowOnBadRequest = false);
         builder.Services.AddExceptionHandler<ConflictExceptionHandler>();
         builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
         builder.Services.AddOpenApi();

@@ -17,7 +17,7 @@ public sealed class EnrolmentConsumerTests(IntegrationFixture fixture)
     private static readonly Uri CareRecordExchange = new($"rabbitmq://exchange/{Subscriptions.CareRecordExchange}");
 
     private Task SendAsCareRecordAsync(PatientEnrolled message) =>
-        fixture.App.Services.GetRequiredService<IMessageBus>().EndpointFor(CareRecordExchange).SendAsync(message).AsTask();
+        fixture.Bus().EndpointFor(CareRecordExchange).SendAsync(message).AsTask();
 
     [Fact]
     [Trait("Category", "EdgeCase")]

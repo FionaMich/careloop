@@ -50,7 +50,8 @@ public sealed class Reading
             Diastolic = values.TryGetValue(Metric.Diastolic, out var d) ? (int)d : null,
             Value = measurement.Kind == ReadingKind.BloodPressure ? null : measurement.Observations[0].Value,
             Unit = PlausibilityRules.UnitOf(measurement.Kind),
-            RecordedAt = recordedAt.ToUniversalTime(),
+            // Postgres keeps microseconds; trimming the extra ticks here keeps in-memory and stored times equal at window boundaries.
+            RecordedAt = new DateTimeOffset(recordedAt.UtcTicks - recordedAt.UtcTicks % 10, TimeSpan.Zero),
             RecordedOffsetMinutes = (int)recordedAt.Offset.TotalMinutes,
             Source = source,
             ReceivedAt = receivedAt.ToUniversalTime(),
