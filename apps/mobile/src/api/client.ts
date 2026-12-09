@@ -1,0 +1,28 @@
+import type { AlertView, MedicineResponse, PatientResponse, ReadingView } from '../domain/types';
+
+/** The YARP gateway. Each service sits under its prefix, then /v1 (gateway/src/CareLoop.Gateway/appsettings.json). */
+export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8080').replace(/\/$/, '');
+
+export const PATHS = {
+  recordReading: '/readings/v1/readings',
+  readings: (patientId: string) => `/readings/v1/patients/${patientId}/readings`,
+  alerts: (patientId: string) => `/readings/v1/patients/${patientId}/alerts`,
+  patient: (patientId: string) => `/care-record/v1/patients/${patientId}`,
+  medicines: (patientId: string) => `/care-record/v1/patients/${patientId}/medicines`,
+  // A POST so the MRN, which is patient data, never appears in a URL or an access log.
+  searchPatient: '/care-record/v1/patients/_search',
+};
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(API_URL + path, { ...init, headers: { 'content-type': 'application/json', ...init?.headers } });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return (await res.json()) as T;
+}
+
+export const api = {
+  findPatientByMrn: (mrn: string) => request<PatientResponse[]>(PATHS.searchPatient, { method: 'POST', body: JSON.stringify({ mrn }) }),
+  patient: (id: string) => request<PatientResponse>(PATHS.patient(id)),
+  medicines: (id: string) => request<MedicineResponse[]>(PATHS.medicines(id)),
+  readings: (id: string) => request<ReadingView[]>(PATHS.readings(id)),
+  alerts: (id: string) => request<AlertView[]>(PATHS.alerts(id)),
+};

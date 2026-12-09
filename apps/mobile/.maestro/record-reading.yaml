@@ -1,0 +1,27 @@
+# Record a reading with no network, see it waiting, restore the network, see it sent.
+# Run: maestro test apps/mobile/.maestro/record-reading.yaml (dev build with the gateway at EXPO_PUBLIC_API_URL)
+appId: dev.careloop.mobile
+---
+- launchApp
+- runFlow:
+    when:
+      visible: 'Continue'
+    commands:
+      - tapOn: 'Ruth, heart failure'
+      - tapOn:
+          id: 'sign-in'
+- tapOn: 'Readings'
+- setAirplaneMode: enabled
+- tapOn: 'Glucose'
+- tapOn:
+    id: 'value'
+- inputText: '6.4'
+- tapOn:
+    id: 'save-reading'
+- assertVisible: 'Waiting to send'
+- assertNotVisible:
+    id: 'emergency-banner'
+- setAirplaneMode: disabled
+- swipe:
+    direction: DOWN
+- assertVisible: 'Sent'
