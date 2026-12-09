@@ -63,6 +63,8 @@ jobs:
             dockerfile: services/readings/Dockerfile
           - service: care-coordination
             dockerfile: services/care-coordination/Dockerfile
+          - service: assistant
+            dockerfile: services/assistant/Dockerfile
           - service: gateway
             dockerfile: gateway/Dockerfile
     steps:
