@@ -1,0 +1,11 @@
+{
+  "resourceType": "OperationOutcome",
+  "issue": [
+    {
+      "severity": "fatal",
+      "code": "security",
+      "details": { "coding": [ { "system": "urn:oid:1.2.840.114350.1.13.0.1.7.2.657369", "code": "4119", "display": "Invalid or expired access token." } ], "text": "Invalid or expired access token." },
+      "diagnostics": "Invalid or expired access token."
+    }
+  ]
+}

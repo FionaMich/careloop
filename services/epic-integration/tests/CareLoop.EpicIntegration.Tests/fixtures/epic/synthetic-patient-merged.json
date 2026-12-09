@@ -1,0 +1,9 @@
+{
+  "resourceType": "Patient",
+  "id": "{{PATIENT}}",
+  "meta": { "versionId": "7", "lastUpdated": "2026-12-01T16:40:00Z" },
+  "active": false,
+  "link": [
+    { "other": { "reference": "Patient/{{NEW}}" }, "type": "replaced-by" }
+  ]
+}

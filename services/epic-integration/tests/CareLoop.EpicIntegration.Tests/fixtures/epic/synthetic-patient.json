@@ -1,0 +1,17 @@
+{
+  "resourceType": "Patient",
+  "id": "{{PATIENT}}",
+  "meta": { "versionId": "{{VERSION}}", "lastUpdated": "2026-11-30T09:12:04Z" },
+  "extension": [
+    { "url": "http://hl7.org/fhir/us/core/StructureDefinition/us-core-birthsex", "valueCode": "F" }
+  ],
+  "identifier": [
+    { "use": "usual", "type": { "text": "MRN" }, "system": "urn:oid:1.2.840.114350.1.13.0.1.7.5.737384.14", "value": "SYN-000123" }
+  ],
+  "active": true,
+  "name": [ { "use": "official", "text": "Synthea Sandboxpatient", "family": "Sandboxpatient", "given": ["Synthea"] } ],
+  "gender": "female",
+  "birthDate": "1961-04-18",
+  "address": [ { "use": "home", "city": "Verona", "state": "WI", "postalCode": "53593", "country": "US" } ],
+  "communication": [ { "language": { "coding": [ { "system": "urn:ietf:bcp:47", "code": "en" } ] }, "preferred": true } ]
+}
