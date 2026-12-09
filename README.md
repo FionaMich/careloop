@@ -320,6 +320,32 @@ Principles applied: design tokens as data with a test, not a style guide as pros
 
 </details>
 
+<details>
+<summary><strong>08. Patient mobile app</strong>: Expo and React Native, offline first, encrypted SQLite, on-device red flags</summary>
+
+`apps/mobile` is the patient's app: Today, Medicine, Readings, Check-in, Tracker and Settings. It is offline first. Every reading is written to a local SQLCipher-encrypted SQLite database first (a 32-byte key generated on the device and kept in the secure store) and queued in an outbox; the outbox flushes oldest first when the network is back, uses the reading's own id as the idempotency key so a retry never records twice, stops at the first network failure, and drops anything the server rejected for good. Each table module opens with its written conflict rule: readings are append only, medicine events are last writer wins by device time, the care plan is server wins. A referral is never shown as confirmed until the clinic confirms it. Signing out wipes the local store.
+
+Red flags are checked on the device before anything else: systolic at or above 180 or diastolic at or above 120, glucose under 3.0 or over 25 mmol/L, pulse under 40 or over 130 show an emergency banner that tells the patient to call 911 or the care team and never reach any assistant. The rules are a pure function with their own tests. The same ink and coral tokens drive both colour schemes through the React Native build of `apps/design-tokens`, and every screen carries the synthetic data label.
+
+<table>
+<tr>
+<td><img src=".github/readme/08-mobile-app/01-today-light.jpg" alt="Today screen in light mode: medicines due, latest blood pressure, weight and pulse cards, and open items showing all readings sent" width="260"></td>
+<td><img src=".github/readme/08-mobile-app/02-readings-light.jpg" alt="Readings screen in light mode: record a reading form and the history list" width="260"></td>
+<td><img src=".github/readme/08-mobile-app/03-medicines-light.jpg" alt="Medicine screen in light mode: each medicine with dose, times and taken or missed actions, warfarin tagged high risk" width="260"></td>
+</tr>
+<tr>
+<td><img src=".github/readme/08-mobile-app/04-today-dark.jpg" alt="Today screen in dark mode, the same layout inverted to ink with the coral accent" width="260"></td>
+<td><img src=".github/readme/08-mobile-app/05-readings-dark.jpg" alt="Readings screen in dark mode" width="260"></td>
+<td><img src=".github/readme/08-mobile-app/06-medicines-dark.jpg" alt="Medicine screen in dark mode" width="260"></td>
+</tr>
+</table>
+
+Tests: 27 Jest tests over the red-flag rules, medicines-due logic, the outbox queue and the conflict rules, plus a TypeScript check, run by `make test-mobile` and in CI without a device. A Maestro flow records a reading in airplane mode, checks it is waiting to send with no emergency banner, then syncs it. The screenshots come from the web export of the same code rendered at phone size with the gateway mocked.
+
+Principles applied: the device is a data store, so it holds the minimum, encrypts it and wipes it; a write is local first and idempotent on retry; every synced table states its conflict rule in code, not in a wiki.
+
+</details>
+
 ## Branches and releases
 
 `main` is protected: pull requests only, required checks, one approving review. One branch and one pull request per ticket, named `<issue>-<slug>`, with test results and screenshots in the description. Each phase ends with a tag and a `demo-YYYY-MM-DD` release carrying the demo video.
