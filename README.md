@@ -276,6 +276,50 @@ Screenshots of the first plan, the cluster and an Argo CD sync arrive on day 3 w
 
 </details>
 
+<details>
+<summary><strong>04. Epic integration</strong>: SMART on FHIR launch, FHIR R4 reads, polling, recorded sandbox fakes</summary>
+
+The `epic-integration` service links a CareLoop patient to an Epic chart. A clinician opens CareLoop from inside Epic (an EHR launch, carrying `iss` and `launch`) or on their own (a standalone launch). The service fetches Epic's SMART discovery document, creates a PKCE verifier and a single-use launch session bound to the signed-in patient, and redirects the browser to Epic's authorize page. Epic sends the browser back with a code; the service exchanges it for tokens as a public client and stores them encrypted with ASP.NET Core Data Protection. The patient identity always comes from the session the service created, never from the query string Epic returns.
+
+A sync then reads Patient, Condition, MedicationRequest, Observation and AllergyIntolerance, maps them with the Firely SDK into one compact read model (codes, statuses and measurements only, no names, birth dates or MRNs), reads the Patient again to make sure the chart did not change under it, and stores the result as JSON with the version it was read against. A poller asks Epic only for Conditions and Observations changed since the last watermark and runs the full sync only when something came back. Reads go through a resilient HTTP client: a 10 second attempt timeout, three retries with jitter that honour `Retry-After`, and a circuit breaker.
+
+What this proves, each with a test named after its edge case:
+
+| Edge case | Behaviour |
+| --- | --- |
+| EC-EPIC-001 | Epic outage during a sync answers 503 after three retries, writes nothing, and the last good summary stays readable marked stale |
+| EC-EPIC-002 | A patient merged in Epic repoints the link to the surviving chart and publishes `EpicPatientMerged.v1` exactly once |
+| EC-EPIC-003 | An expired access token is refreshed once and the read succeeds; a second 401 is answered 401 with no retry storm |
+| EC-EPIC-004 | A chart that changed between read and read-back triggers exactly one re-read |
+| EC-GOV-003 | No access token, refresh token, authorization code or PKCE verifier reaches a log, proven against the captured log sink |
+
+Tests: 29 in total, 9 without Docker (an RFC 7636 PKCE test vector, two FsCheck properties, five Firely mapping tests over the fixtures) and 20 against Postgres, RabbitMQ and a WireMock fake of Epic serving recorded-shape synthetic responses. No test calls fhir.epic.com.
+
+Principles applied: read before write and read back after; the client never trusts a redirect's query string for identity; failures of an outside system are mapped once at the boundary to problem details that never echo the vendor's body; secrets at rest are encrypted by the platform, not by hand.
+
+</details>
+
+<details>
+<summary><strong>08b. SMART on FHIR web app and design tokens</strong>: the clinician view Epic launches, ink and coral, light and dark</summary>
+
+`apps/design-tokens` is the single source of CareLoop's look: a palette of deep indigo-navy, warm coral, paper white and charcoal, with a dark theme that inverts to ink. The tokens live in one JSON file; a 50-line build writes CSS custom properties, a TypeScript module and a React Native module, and a test computes WCAG contrast for 16 colour pairs in each theme and fails the build under 4.5:1. The bright coral had to darken in light mode to pass with white text; it survives in dark mode.
+
+`apps/web` is the React app Epic launches at `/launch`. It forwards the launch to the backend, lands on the patient after the callback with no code or token left in the browser history, and shows four panels that each load on their own: the between-visit picture (open alerts, latest readings with the previous five), the open case, the Epic chart (with a stale ribbon when the service could not reach Epic), and medicines with high-risk tags. The worklist shows no names on purpose. Mock mode replaces fetch with a route table of three synthetic personas so the whole flow runs with no service, gateway or Epic sandbox, which is how the Playwright suite and these screenshots run.
+
+![The launch page opened without Epic's iss and launch values explains what a SMART launch is and offers the worklist](.github/readme/08-web-app/01-launch-error-state.jpg)
+
+![Patient view in light mode: a weight alert in coral, latest readings, an open urgent case, a stale Epic chart ribbon and medicines with a high-risk tag](.github/readme/08-web-app/02-patient-view-light.jpg)
+
+![The same patient view in dark mode, toggled from the top bar and persisted across reloads](.github/readme/08-web-app/03-patient-view-dark.jpg)
+
+![The worklist ordered most urgent first, each row linking to the patient without showing a name](.github/readme/08-web-app/04-worklist.jpg)
+
+Six Playwright tests cover the launch error state, the launch flow, the callback, the patient view, dark mode persistence and worklist order; they run in mock mode in about twelve seconds. The client types are copied from the services' response records, so a shape change in C# shows up as a TypeScript error here.
+
+Principles applied: design tokens as data with a test, not a style guide as prose; every panel fails independently so one slow service never blanks the page; nothing secret or personal in a URL.
+
+</details>
+
 ## Branches and releases
 
 `main` is protected: pull requests only, required checks, one approving review. One branch and one pull request per ticket, named `<issue>-<slug>`, with test results and screenshots in the description. Each phase ends with a tag and a `demo-YYYY-MM-DD` release carrying the demo video.

@@ -82,17 +82,21 @@ export interface Case {
   reasons: Reason[];
 }
 
-// epic-integration does not exist yet. These shapes are this app's proposal; the section document lists them.
+// Shapes copied from epic-integration: SummaryView and FhirSummary in Api/EpicIntegrationApi.cs and Domain/FhirSummary.cs.
+export interface CodedItem { system: string | null; code: string | null; display: string | null }
 export interface EpicSummary {
   patientId: string;
-  fetchedAt: string;
+  epicPatientId: string;
+  syncedAt: string;
   stale: boolean;
-  conditions: { display: string; onset: string | null }[];
-  medications: { display: string }[];
-  vitals: { display: string; value: string; effectiveAt: string }[];
-  allergies: { display: string }[];
+  summary: {
+    conditions: { id: string; code: CodedItem; clinicalStatus: string | null; onsetDate: string | null }[];
+    medications: { id: string; medication: CodedItem; status: string | null; authoredOn: string | null; dosage: string | null }[];
+    vitals: { loinc: string; name: string; value: number | null; systolic: number | null; diastolic: number | null; unit: string | null; effectiveAt: string | null }[];
+    allergies: { id: string; code: CodedItem; clinicalStatus: string | null; criticality: string | null }[];
+  };
 }
-export interface SmartAuthorize { authorizeUrl: string }
+// GET smart/callback returns the LinkView; only patientId is needed here.
 export interface SmartCallback { patientId: string }
 
 // RFC 9457 problem details, which the gateway and every service return for errors.
@@ -123,7 +127,8 @@ export const api = {
   worklist: () => get<Case[]>('/care-coordination/v1/worklist'),
   case: (id: string) => get<Case>(`/care-coordination/v1/cases/${id}`),
   epicSummary: (id: string) => get<EpicSummary>(`/epic-integration/v1/patients/${id}/epic/summary`),
-  smartAuthorize: (iss: string, launch: string, patientId: string) =>
-    get<SmartAuthorize>('/epic-integration/v1/smart/authorize' + q({ iss, launch, patientId })),
+  // The backend answers with a redirect to Epic's authorize endpoint, so the browser navigates to it rather than fetching.
+  smartAuthorizeUrl: (iss: string, launch: string, patientId: string) =>
+    (import.meta.env.VITE_MOCK === '1' ? location.origin : base) + '/epic-integration/v1/smart/authorize' + q({ iss, launch, patientId }),
   smartCallback: (code: string, state: string) => get<SmartCallback>('/epic-integration/v1/smart/callback' + q({ code, state })),
 };

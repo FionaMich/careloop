@@ -9,6 +9,7 @@ import { Callback } from './routes/Callback';
 import { Launch } from './routes/Launch';
 import { PatientView } from './routes/Patient';
 import { Worklist } from './routes/Worklist';
+import { MockAuthorize } from './mocks/MockAuthorize';
 import { initTheme } from './theme';
 
 initTheme();
@@ -26,6 +27,7 @@ const router = createBrowserRouter([
       { path: '/launch', element: <Launch /> },
       { path: '/smart/callback', element: <Callback /> },
       { path: '/patients/:id', element: <PatientView /> },
+      ...(import.meta.env.VITE_MOCK === '1' ? [{ path: '/epic-integration/v1/smart/authorize', element: <MockAuthorize /> }] : []),
     ],
   },
 ]);
