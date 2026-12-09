@@ -1,0 +1,9 @@
+{
+  "access_token": "{{ACCESS}}",
+  "token_type": "bearer",
+  "expires_in": 3600,
+  "scope": "openid fhirUser offline_access patient/Patient.read patient/Condition.read patient/MedicationRequest.read patient/Observation.read patient/AllergyIntolerance.read",
+  "refresh_token": "{{REFRESH}}",
+  "patient": "{{PATIENT}}",
+  "fhirUser": "{{BASE}}/fhir/Practitioner/eSynthPractitioner0001"
+}

@@ -1,6 +1,8 @@
 using System.Collections.Concurrent;
 using CareLoop.Platform.Messaging;
+using CareLoop.EpicIntegration.Api;
 using CareLoop.EpicIntegration.Infrastructure;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -54,6 +56,12 @@ public sealed class IntegrationFixture : IAsyncLifetime
 
     public ProbeLedger Probe { get; } = new();
 
+    /// <summary>Every event the service published to its own exchange, as consumed back from the probe queue.</summary>
+    public ConcurrentQueue<IntegrationEvent> Published { get; } = new();
+
+    /// <summary>The recorded Epic sandbox, shared by every test; tests keep apart by using their own Epic patient ids.</summary>
+    public FakeEpic Epic { get; } = new();
+
     public WebApplicationFactory<Program> App => factory ?? throw new InvalidOperationException("Fixture not started");
 
     public string AppConnectionString => ConnectionString($"{Database}_app_rw", AppPassword);
@@ -83,11 +91,16 @@ public sealed class IntegrationFixture : IAsyncLifetime
             web.UseSetting("ConnectionStrings:Migrations", ConnectionString($"{Database}_migrator", MigratorPassword));
             web.UseSetting("RabbitMq:Uri", rabbitMq.GetConnectionString());
             web.UseSetting("MigrateOnStartup", "true");
+            web.UseSetting("Epic:ClientId", "synthetic-client-id");
+            web.UseSetting("Epic:RedirectUri", "http://localhost:5173/smart/callback");
+            web.UseSetting("Epic:RetryDelay", "00:00:00.050");
+            web.UseSetting("Epic:Polling:Enabled", "false");
             web.ConfigureServices(services =>
             {
                 services.ConfigureOpenTelemetryLoggerProvider(logs =>
                     logs.AddProcessor(new SimpleLogRecordExportProcessor(new CapturingExporter(ExportedLogs))));
                 services.AddSingleton(Probe);
+                services.AddSingleton(Published);
                 services.ConfigureWolverine(opts =>
                 {
                     opts.Discovery.IncludeAssembly(typeof(IntegrationFixture).Assembly);
@@ -101,13 +114,51 @@ public sealed class IntegrationFixture : IAsyncLifetime
 
     public async ValueTask DisposeAsync()
     {
+        busScope?.Dispose();
+        Epic.Dispose();
         if (factory is not null)
         {
-            await factory.DisposeAsync();
+            try
+            {
+                await factory.DisposeAsync();
+            }
+            catch (OperationCanceledException)
+            {
+                // The host's in-flight export is cancelled by shutdown; the containers below are what must be freed.
+            }
         }
 
         await Task.WhenAll(postgres.DisposeAsync().AsTask(), rabbitMq.DisposeAsync().AsTask());
     }
+
+    public async Task<T> QueryAsync<T>(Func<EpicIntegrationDb, Task<T>> query)
+    {
+        await using var scope = App.Services.CreateAsyncScope();
+        return await query(scope.ServiceProvider.GetRequiredService<EpicIntegrationDb>());
+    }
+
+    /// <summary>Polls until the probe consumer has seen an event of the given type for the patient.</summary>
+    public async Task<T> WaitForPublishedAsync<T>(Guid patientId, CancellationToken cancellationToken)
+        where T : IntegrationEvent
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(30);
+        while (DateTime.UtcNow < deadline)
+        {
+            if (Published.OfType<T>().FirstOrDefault(e => e.PartitionKey == patientId.ToString()) is { } found)
+            {
+                return found;
+            }
+
+            await Task.Delay(100, cancellationToken);
+        }
+
+        throw new TimeoutException($"{typeof(T).Name} for {patientId} was not published within 30 seconds");
+    }
+
+    // IMessageBus is scoped; a scope kept for the fixture's lifetime gives tests one bus to publish from.
+    private IServiceScope? busScope;
+
+    public IMessageBus Bus() => (busScope ??= App.Services.CreateScope()).ServiceProvider.GetRequiredService<IMessageBus>();
 
     private string ConnectionString(string user, string password) =>
         new NpgsqlConnectionStringBuilder(postgres.GetConnectionString()) { Username = user, Password = password }.ConnectionString;
@@ -172,4 +223,11 @@ public static class ProbeEventHandler
 
         ledger.RecordApplied();
     }
+}
+
+public static class PublishedEventHandler
+{
+    public static void Handle(EpicSummarySynced message, ConcurrentQueue<IntegrationEvent> published) => published.Enqueue(message);
+
+    public static void Handle(EpicPatientMerged message, ConcurrentQueue<IntegrationEvent> published) => published.Enqueue(message);
 }
