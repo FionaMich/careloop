@@ -1,0 +1,61 @@
+SHELL := /bin/bash
+.DEFAULT_GOAL := help
+DOTNET ?= $(shell command -v dotnet 2>/dev/null || echo $(HOME)/.dotnet/dotnet)
+COMPOSE := docker compose
+
+.PHONY: help up down seed test test-edge test-e2e test-contract eval chaos load interview cluster-up screenshots chain chain-bench deploy destroy test-all build
+
+help: ## List commands
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
+
+up: ## Whole stack in Docker Compose with fakes for every outside service
+	$(COMPOSE) up --build -d
+	@echo "gateway: http://localhost:8080  care-record: http://localhost:8081  readings: http://localhost:8082  rabbitmq: http://localhost:15672"
+
+down: ## Stop the stack and drop its volumes
+	$(COMPOSE) down -v
+
+build: ## Build every .NET project
+	$(DOTNET) build CareLoop.sln -c Release --nologo
+
+seed: ## Deterministic synthetic personas and canary records (stack must be up)
+	$(COMPOSE) run --rm seed
+
+test: ## Unit and integration tests (Testcontainers starts real Postgres and RabbitMQ)
+	$(DOTNET) test CareLoop.sln --nologo --logger "trx;LogFileName=test.trx" --results-directory artifacts/tests
+
+test-edge: ## Only the edge-case tests, printed as a table of IDs
+	$(DOTNET) test CareLoop.sln --nologo --filter "Category=EdgeCase" --logger "console;verbosity=normal" | tee artifacts/edge-cases.log
+	@./scripts/edge-case-report.sh artifacts/edge-cases.log
+
+test-e2e: ## End-to-end journeys (Playwright for web, Maestro for mobile)
+	@echo "no end-to-end journeys yet (day 2)"; exit 0
+
+test-contract: ## Pact contract tests between products
+	@echo "no contracts yet"; exit 0
+
+eval: ## AI evaluation suite against evals/thresholds.yaml
+	@echo "no assistant yet (day 2)"; exit 0
+
+chaos: ## Fault injection with Toxiproxy
+	@echo "no chaos suite yet (day 3)"; exit 0
+
+load: ## k6 load tests on the busiest paths
+	@echo "no load tests yet (day 3)"; exit 0
+
+interview: ## Interview questions with links to the code that answers them
+	@./scripts/interview.sh
+
+cluster-up: ## Local kind cluster with Tilt
+	@echo "day 3"; exit 0
+
+screenshots: ## Capture README screenshots from the end-to-end tests
+	@echo "day 2"; exit 0
+
+chain chain-bench: ## Fabric network (CareLoop v4, after the MVP)
+	@echo "after the MVP"; exit 0
+
+deploy destroy: ## Demo environment in Azure with Terraform (day 3)
+	@echo "day 3"; exit 0
+
+test-all: build test test-edge test-e2e test-contract eval chaos ## Everything, as CI runs it

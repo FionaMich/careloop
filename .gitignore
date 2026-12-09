@@ -1,0 +1,18 @@
+# Private: never published (repository is public)
+docs/
+
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Build output
+bin/
+obj/
+node_modules/
+.venv/
+__pycache__/
+.expo/
+*.log
