@@ -7,6 +7,7 @@ using Wolverine;
 
 namespace CareLoop.ServiceNamePascal.Tests;
 
+[Collection(IntegrationCollection.Name)]
 public sealed class PlatformTests(IntegrationFixture fixture)
 {
     [Fact]
