@@ -1,0 +1,40 @@
+image:
+  repository: careloop-gateway
+  tag: dev
+  pullPolicy: IfNotPresent
+
+replicaCount: 2
+
+resources:
+  requests: { cpu: 100m, memory: 128Mi }
+  limits: { cpu: 500m, memory: 256Mi }
+
+# Gateway:Auth:Authority and Audience are not secrets; set them per environment.
+auth:
+  enabled: false
+  authority: ""
+  audience: ""
+
+rateLimitPerMinute: 100
+
+# Each destination address can be overridden per environment.
+clusters:
+  care-record: http://care-record:8080
+  readings: http://readings:8080
+  care-coordination: http://care-coordination:8080
+
+otlpEndpoint: ""
+
+ingress:
+  enabled: true
+  className: nginx
+  host: api.careloop.example
+  tlsSecretName: careloop-gateway-tls
+
+autoscaling:
+  # "hpa" or "keda"; "" turns autoscaling off
+  type: hpa
+  minReplicas: 2
+  maxReplicas: 6
+  cpuUtilization: 70
+  kedaCpuUtilization: "70"
