@@ -252,7 +252,7 @@ Principles applied: a pipeline is the executable definition of done; a failing t
 | EC-MSG-002 | An older event version is ignored | readings |
 | EC-GOV-001 | A canary value written through the logger never reaches the log sink | readings, template |
 | EC-GOV-002 | The canary patient leaves no value in logs, spans or queue messages | care-record |
-| EC-MSG-003 | Broker unavailable when a write commits: the reading is still recorded and the alert raised (HTTP 201), the event waits in the Postgres outbox, and it is delivered when RabbitMQ comes back. Tested by stopping the broker application inside its container mid-test |
+| EC-MSG-003 | Broker unavailable when a write commits: the reading is still recorded and the alert raised (HTTP 201), the event waits in the Postgres outbox, and it is delivered when RabbitMQ comes back. Tested by stopping the broker application inside its container mid-test | readings |
 | EC-READ-001 | Impossible readings are rejected with the rule that failed | readings |
 | EC-READ-002 | Future and daylight-saving-gap timestamps are handled | readings |
 | EC-READ-003 | Thresholds apply only to enrolled programmes | readings |
