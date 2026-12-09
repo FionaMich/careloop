@@ -85,6 +85,8 @@ public static class CareLoopService
         {
             opts.ServiceName = options.ServiceName;
             opts.ApplicationAssembly = typeof(TDb).Assembly;
+            // Enums travel as names, so reordering an enum never changes the meaning of a stored or queued event.
+            opts.UseSystemTextJsonForSerialization(json => json.Converters.Add(new JsonStringEnumConverter()));
             opts.PersistMessagesWithPostgresql(database, CareLoopDbContext.WolverineSchema);
             opts.UseEntityFrameworkCoreTransactions();
             opts.Policies.AutoApplyTransactions();
