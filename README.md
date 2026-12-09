@@ -143,7 +143,7 @@ deploy/
 infra/                        Terraform: network, aks, postgres, messaging, registry, keyvault, observability, budget
 .github/workflows/            ci, terraform-plan, deploy
 .github/readme/<section>/     screenshots referenced below
-scripts/                      guards and the edge-case report
+scripts/                      guards, the edge-case report and the terminal screenshot renderer
 evals/                        golden sets and thresholds (day 2)
 apps/mobile/                  React Native (day 2)
 Makefile                      the same command names in every product
@@ -165,11 +165,12 @@ The gateway listens on `http://localhost:8080`; each service also exposes `/open
 
 ## How this was built
 
-Each step adds its screenshots under `.github/readme/<section>/`, with alt text saying what the image proves. The order follows the build order, and the decisions that matter are summarised with each step.
+Each step adds its screenshots under `.github/readme/<section>/`, with alt text saying what the image proves. Every step is collapsed because the platform explainers and screenshots grow with each phase; open the ones you want to read. The order follows the build order, and the decisions that matter are summarised with each step.
 
-### 00. Accounts
+<details>
+<summary><strong>00. Accounts</strong>: Azure tenant, subscription, CLI, budget baseline, GitHub project</summary>
 
-Azure on a tenant the owner controls, two-step verification on, the Azure CLI signed in by device code, resource providers registered, resource names and regions decided (East US 2, paired with Central US). GitHub repository with triage labels, one milestone per phase and the day-1 tickets as issues.
+Azure on a tenant the owner controls, two-step verification on, the Azure CLI signed in by device code, resource providers registered. The free trial allows 4 vCPUs and refuses PostgreSQL Flexible Server and burstable VMs in East US 2, so the development region is Central US; the residency register records it. GitHub repository with triage labels, one milestone per phase and the day-1 tickets as issues.
 
 ![Azure subscription active and owned, in the owner's own directory](.github/readme/00-accounts/01-azure-subscription-active.jpg)
 
@@ -177,7 +178,10 @@ Azure on a tenant the owner controls, two-step verification on, the Azure CLI si
 
 ![Billing account with no charges before any resource exists, the baseline every later cost is compared with](.github/readme/00-accounts/03-billing-account-no-charges.jpg)
 
-### 00b. Epic on FHIR developer account and app registration
+</details>
+
+<details>
+<summary><strong>00b. Epic on FHIR</strong>: developer account, app registration, and FHIR, SMART and CDS Hooks explained</summary>
 
 Developer account created on open.epic, then the `CareLoop Clinician` app registered as a public SMART on FHIR client (PKCE, no client secret) for clinicians and administrative users, with 22 FHIR R4 read APIs, CDS Hooks as the outgoing API and a local redirect URI for development. Epic issues two client IDs; the non-production one targets the sandbox and is the one the code uses (`.env.example`).
 
@@ -195,21 +199,78 @@ Developer account created on open.epic, then the `CareLoop Clinician` app regist
 - **Epic's flavour.** Epic exposes many of the same resources under different *contexts* (`Condition (Problems)` versus `Condition (Encounter Diagnosis)`); an app asks for exactly the contexts it needs, which is what the 22 incoming APIs above are. Epic uses its own ids, so a patient's FHIR id is never an MRN; CareLoop stores Epic's id alongside its own.
 - **SMART on FHIR** is how an app gets permission to read FHIR data on behalf of a signed-in user without ever seeing a password. It is OAuth 2.0 with healthcare rules. *EHR launch*: the clinician clicks CareLoop inside Epic, Epic opens the app with a `launch` token and the FHIR base URL; the app reads `/.well-known/smart-configuration` to find the authorise and token endpoints, redirects the browser to Epic's authorise endpoint with its client id, the requested *scopes* and a PKCE challenge; Epic shows consent, redirects back to the registered redirect URI with a code; the app exchanges the code (plus the PKCE verifier) for an access token and the *launch context* (`patient`, `encounter`, `fhirUser`). Scopes are of the form `patient/Observation.read` (data for the launched patient), `user/Patient.read` (whatever this user may see), `openid fhirUser` (who the user is) and `offline_access` (a refresh token). A *public client* like a browser app cannot keep a secret, so PKCE replaces the client secret; that is why no secret exists for this registration. Standalone launch is the same flow without the `launch` token, used for the patient-facing app.
 - **CDS Hooks** is the standard for a record system to *call out* to a decision support service at a moment in the clinician's workflow (a *hook*, such as `patient-view` or `order-select`). Epic sends a small JSON request with the context and optionally *prefetched* FHIR resources; the service answers with *cards* (a summary, a detail, a source, an indicator of info, warning or critical, and optional suggestions or links). CareLoop's care-gap service answers `patient-view` with cards such as "three home blood pressure readings above threshold since the last visit, open case in CareLoop" and a link that SMART-launches the app. Cards never carry patient identifiers beyond what Epic already sent.
-- **open.epic MCP.** Epic also runs a Model Context Protocol server at `https://mcp.open.epic.com` (Streamable HTTP) that returns open.epic documentation: API specifications, interface summaries, tutorials and FAQs. It handles no patient data and gives no guidance; it is a documentation tool for AI clients. It is registered in Claude Code as `open-epic` so the agent building this repository reads Epic's own specifications instead of guessing. It is distinct from Epic's *Connectors*, which let Epic's AI assistants call outside apps over MCP; CareLoop's Connector is a later section.
+- **open.epic MCP.** Epic also runs a Model Context Protocol server at `https://mcp.open.epic.com` (Streamable HTTP) that returns open.epic documentation: API specifications, interface summaries, tutorials and FAQs. It handles no patient data and gives no guidance; it is a documentation tool for AI clients. It is registered in the coding agent's configuration as `open-epic` so the agent building this repository reads Epic's own specifications instead of guessing. It is distinct from Epic's *Connectors*, which let Epic's AI assistants call outside apps over MCP; CareLoop's Connector is a later section.
 
-### 01. Repository, CI and test harness
+</details>
 
-The `Makefile` defines the fourteen standard commands; the ones that belong to later days say so and exit cleanly so `make test-all` stays honest. CI runs three jobs in order: guards (gitleaks, forbidden-file check, no AI attribution in commits), build and test with the edge-case table written to the job summary, then image build and vulnerability scan per service. Pre-commit hooks run the same guards on the laptop.
+<details>
+<summary><strong>01. Repository, CI and test harness</strong>: Makefile, guards, edge-case report</summary>
+
+The `Makefile` defines the standard commands; the ones that belong to later days say so and exit cleanly so `make test-all` stays honest. CI runs three jobs in order: guards (gitleaks, forbidden-file check, no AI attribution in commits), build and test with the edge-case table written to the job summary, then image build and vulnerability scan per service. Pre-commit hooks run the same guards on the laptop.
 
 Principles applied: a pipeline is the executable definition of done; a failing test must explain itself; what must never be committed is enforced by a check, not by discipline.
 
-### 02. Service platform and the first services
+</details>
 
-In progress: shared platform library, `dotnet new careloop-service` template, `care-record`, `readings`, `care-coordination`, the gateway and Docker Compose. Screenshots and the edge-case table follow when they are green.
+<details>
+<summary><strong>02. Service platform and the first three services</strong>: shared library, template, care-record, readings, care-coordination, gateway, Compose</summary>
 
-### 03. Infrastructure as code and GitOps
+**The shared platform** (`services/shared/CareLoop.Platform`) is what every service gets by calling `builder.AddCareLoopService<TDb>()`: OpenTelemetry traces, metrics and logs with a *patient-data scrubber* that runs before every log sink (the default logging providers are removed so nothing can bypass it); EF Core with snake_case naming, a migrator role that owns the schema and an application role that cannot change it; row-level security keyed on `patient_id` through a session setting; Wolverine messaging over RabbitMQ with a durable outbox (an event is written in the same transaction as the row that caused it, then sent) and a durable inbox (`processed_events` keyed by event id, so a redelivered event is a no-op); problem-details errors, with business-rule and unique-key conflicts mapped to 409 and malformed bodies to 400; health endpoints that report the database and the broker; an OpenAPI document. Events carry enums as names, a `Version`, an `OccurredAt` and a `PartitionKey` (the patient id) so a consumer can keep per-patient order.
 
-In progress: Terraform for the spoke network, AKS, PostgreSQL Flexible Server, Service Bus, Container Registry, Key Vault, monitoring and a budget; the plan workflow on pull requests and the deploy workflow on merge, both through OIDC; Argo CD app of apps.
+**The template.** `dotnet new careloop-service -n <name>` generates a service, its tests (integration fixture with Testcontainers, a canary test, an idempotency test), a chiselled non-root Dockerfile and a Helm chart with a KEDA `ScaledObject`. `readings` and `care-coordination` were generated from it, which is why the three services look alike.
+
+**care-record** owns patients, programme enrolments and medicines. MRNs, doses and schedules are value types parsed at the boundary, so the domain never sees a raw string; high-risk medicines (warfarin, tapering doses) come from a rule table; MRN search is a POST so an identifier never appears in a URL; a deceased patient cannot be enrolled or prescribed (409). Events: `PatientRegistered`, `PatientEnrolled`, `MedicinePrescribed`. A deterministic seeder loads five named personas and the canary record, and is safe to run twice.
+
+**readings** ingests home measurements (blood pressure, glucose, weight, heart rate), rejects impossible values with the rule that failed (422), stores UTC plus the device offset, and evaluates clinician thresholds per programme: fixed ranges, a rise-within-days rule (heart failure weight gain of more than 2 kg in 3 days) and a consecutive-readings requirement. One open alert per patient and kind; later breaches attach to it instead of opening another, and a closed alert lets the next breach open a new one. Thresholds are editable over `PUT /v1/thresholds/{programme}/{metric}`. Events: `ReadingRecorded`, `AlertRaised`, `AlertClosed`. A k6 script for the ingest path and a KEDA trigger on the RabbitMQ queue are in place for the day-3 load test.
+
+**care-coordination** turns alerts and enrolments into cases for the care team: one open case per patient, a priority from a rule table over care tier and alert kind, reasons attached to the case, assignment, acknowledgement and closure with an outcome code, and a worklist sorted by priority. Events: `CaseOpened`, `CaseClosed`.
+
+**The gateway** (YARP) is the only public entry: one route per service with per-route timeouts, problem-details errors, a rate limit, and token checks behind a flag so local runs need no identity provider. Two edge cases live here: a service that is down fails only its own route (503), and an upstream that hangs returns 504 with a trace id and no partial write.
+
+**Running locally.** `make up` starts PostgreSQL 17, RabbitMQ 4, an OpenTelemetry collector and the services from Docker Compose; `make seed` loads the personas through care-record's `--seed` mode.
+
+**What the tests prove.** All three suites run against real PostgreSQL and RabbitMQ containers. The containers are reused between runs and keep their data in memory, because on a laptop with a shingled disk creating a container can take minutes; the first run pays that once.
+
+![Platform and care-record: 54 tests passing against real PostgreSQL and RabbitMQ](.github/readme/02-service-platform/01-care-record-tests.jpg)
+
+![Readings: 48 tests passing, including the threshold, alert and canary edge cases](.github/readme/02-service-platform/02-readings-tests.jpg)
+
+![Care-coordination: 25 tests passing on the first run after the contracts were reconciled](.github/readme/02-service-platform/03-care-coordination-tests.jpg)
+
+**Edge cases closed in this step** (`make test-edge` prints the same table):
+
+| ID | Case | Where |
+| --- | --- | --- |
+| EC-REC-001 | Enrolling a deceased patient is refused with 409 | care-record |
+| EC-REC-002 | Twins with the same name and birth date are distinct records, each found by MRN | care-record |
+| EC-REC-003 | Prescribing for a deceased patient is refused; warfarin is high risk, metformin is not | care-record |
+| EC-MSG-001 | The same event delivered twice is applied once | every service |
+| EC-MSG-002 | An older event version is ignored | readings |
+| EC-GOV-001 | A canary value written through the logger never reaches the log sink | readings, template |
+| EC-GOV-002 | The canary patient leaves no value in logs, spans or queue messages | care-record |
+| EC-READ-001 | Impossible readings are rejected with the rule that failed | readings |
+| EC-READ-002 | Future and daylight-saving-gap timestamps are handled | readings |
+| EC-READ-003 | Thresholds apply only to enrolled programmes | readings |
+| EC-READ-004 | Repeated high readings do not open new alerts; a closed alert lets the next breach open one | readings |
+| EC-COORD-001 | An alert for a patient with an open case updates that case | care-coordination |
+| EC-COORD-002 | A closed alert cannot be acknowledged | care-coordination |
+| EC-SVC-001 | One service down fails only its own route | gateway |
+| EC-SVC-002 | A hanging upstream returns 504 with a trace id | gateway |
+
+**Things that went wrong and what they taught.** A request type had a method named `TryParse`, which minimal APIs treat as a route-binding hook, so every endpoint failed at startup with a 500; the fix was a rename, the lesson is that framework conventions apply to names, not just attributes. The seeder reused one outbox across five personas and Wolverine silently dropped every event after the first flush; each persona now gets its own scope. A Wolverine handler class that did not end in `Handler` was never discovered, and the test that depended on it only passed because its wait helper gave up quietly; the helper now fails loudly. Running three container-backed suites in parallel on a shingled laptop disk wedged Docker twice; suites now run one at a time and reuse their containers.
+
+Principles applied: parse at the boundary and keep the domain typed; make every operation idempotent; one aggregate per transaction with the event in the same commit; prove it works before merging.
+
+</details>
+
+<details>
+<summary><strong>03. Infrastructure as code and GitOps</strong>: Terraform, OIDC workflows, Argo CD</summary>
+
+Terraform in `infra/` describes the spoke network, an AKS cluster (Free tier control plane, one small node pool, workload identity, the KEDA and Azure Policy add-ons), PostgreSQL Flexible Server (one server, one database and login per service), Service Bus, Container Registry, Key Vault, Log Analytics and a budget with alerts, all in Central US. Two GitHub identities federate through OIDC: one may only plan, one may apply; no cloud key is stored anywhere. The plan workflow comments on pull requests; the deploy workflow applies on merge, builds and signs images, and commits image tags into `deploy/`, where an Argo CD app of apps syncs ingress-nginx, cert-manager, Argo Rollouts and the service charts. Nothing is applied until the Azure trust exists, so the deploy jobs skip cleanly until then.
+
+Screenshots of the first plan, the cluster and an Argo CD sync arrive on day 3 when the cluster is created.
+
+</details>
 
 ## Branches and releases
 
