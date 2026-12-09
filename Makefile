@@ -4,14 +4,14 @@ SHELL := /bin/bash
 DOTNET ?= $(shell command -v dotnet 2>/dev/null || echo $(HOME)/.dotnet/dotnet)
 COMPOSE := docker compose
 
-.PHONY: help new-service test-template up down seed test test-edge test-e2e test-contract eval chaos load interview cluster-up screenshots chain chain-bench deploy destroy test-all build
+.PHONY: help new-service test-template up down seed test test-edge test-e2e test-contract eval chaos load cluster-up screenshots chain chain-bench deploy destroy test-all build
 
 help: ## List commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
 
 up: ## Whole stack in Docker Compose with fakes for every outside service
 	$(COMPOSE) up --build -d
-	@echo "gateway: http://localhost:8080  care-record: http://localhost:8081  readings: http://localhost:8082  rabbitmq: http://localhost:15672"
+	@echo "care-record: http://localhost:8081 (Scalar at /scalar)  rabbitmq: http://localhost:15672"
 
 down: ## Stop the stack and drop its volumes
 	$(COMPOSE) down -v
@@ -51,9 +51,6 @@ chaos: ## Fault injection with Toxiproxy
 
 load: ## k6 load tests on the busiest paths
 	@echo "no load tests yet (day 3)"; exit 0
-
-interview: ## Interview questions with links to the code that answers them
-	@./scripts/interview.sh
 
 cluster-up: ## Local kind cluster with Tilt
 	@echo "day 3"; exit 0

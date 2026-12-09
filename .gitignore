@@ -1,6 +1,3 @@
-# Private: never published (repository is public)
-docs/
-
 # Secrets and local settings
 .env
 .env.*

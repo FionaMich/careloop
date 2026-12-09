@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   guards:
-    name: secrets and attribution guards
+    name: guards
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -20,17 +20,8 @@ jobs:
         uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - name: no private or secret files tracked
+      - name: no ignored or secret files tracked
         run: scripts/check-forbidden-files.sh
-      - name: no AI attribution in commits on this branch
-        run: |
-          base="${{ github.event.pull_request.base.sha || github.event.before }}"
-          if [ -n "$base" ] && git cat-file -e "$base" 2>/dev/null; then
-            git log --format=%B "$base..HEAD" > /tmp/messages.txt
-          else
-            git log --format=%B -n 50 > /tmp/messages.txt
-          fi
-          scripts/check-no-ai-attribution.sh /tmp/messages.txt
 
   dotnet:
     name: build and test

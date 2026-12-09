@@ -1,4 +1,4 @@
-# Fiona reviews everything; these paths are reviewed line by line (AGENTS.md section 9).
+# The owner reviews everything; these paths get a line-by-line review.
 *                                   @FionaMich
 services/**/Migrations/**           @FionaMich
 services/**/*Security*              @FionaMich
