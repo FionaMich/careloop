@@ -1,4 +1,5 @@
 SHELL := /bin/bash
+.SHELLFLAGS := -eo pipefail -c
 .DEFAULT_GOAL := help
 DOTNET ?= $(shell command -v dotnet 2>/dev/null || echo $(HOME)/.dotnet/dotnet)
 COMPOSE := docker compose
@@ -22,10 +23,11 @@ seed: ## Deterministic synthetic personas and canary records (stack must be up)
 	$(COMPOSE) run --rm seed
 
 test: ## Unit and integration tests (Testcontainers starts real Postgres and RabbitMQ)
-	$(DOTNET) test CareLoop.sln --nologo --logger "trx;LogFileName=test.trx" --results-directory artifacts/tests
+	$(DOTNET) test --solution CareLoop.sln --report-xunit-trx --results-directory artifacts/tests
 
 test-edge: ## Only the edge-case tests, printed as a table of IDs
-	$(DOTNET) test CareLoop.sln --nologo --filter "Category=EdgeCase" --logger "console;verbosity=normal" | tee artifacts/edge-cases.log
+	@mkdir -p artifacts
+	$(DOTNET) test --solution CareLoop.sln --filter-trait "Category=EdgeCase" --output Detailed --ignore-exit-code 8 | tee artifacts/edge-cases.log
 	@./scripts/edge-case-report.sh artifacts/edge-cases.log
 
 test-e2e: ## End-to-end journeys (Playwright for web, Maestro for mobile)

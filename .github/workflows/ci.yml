@@ -44,10 +44,11 @@ jobs:
       - run: dotnet restore CareLoop.sln
       - run: dotnet build CareLoop.sln -c Release --no-restore --nologo
       - name: unit and integration tests
-        run: dotnet test CareLoop.sln -c Release --no-build --nologo --logger "trx;LogFileName=test.trx" --results-directory artifacts/tests
+        run: dotnet test --solution CareLoop.sln -c Release --no-build --report-xunit-trx --results-directory artifacts/tests
       - name: edge-case report
         run: |
-          dotnet test CareLoop.sln -c Release --no-build --nologo --filter "Category=EdgeCase" --logger "console;verbosity=normal" | tee artifacts/edge-cases.log
+          set -o pipefail
+          dotnet test --solution CareLoop.sln -c Release --no-build --filter-trait "Category=EdgeCase" --output Detailed --ignore-exit-code 8 | tee artifacts/edge-cases.log
           scripts/edge-case-report.sh artifacts/edge-cases.log >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
