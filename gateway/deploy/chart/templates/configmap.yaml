@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}
+data:
+  Gateway__Auth__Enabled: {{ .Values.auth.enabled | quote }}
+  Gateway__Auth__Authority: {{ .Values.auth.authority | quote }}
+  Gateway__Auth__Audience: {{ .Values.auth.audience | quote }}
+  Gateway__RateLimit__PerMinute: {{ .Values.rateLimitPerMinute | quote }}
+  {{- range $name, $address := .Values.clusters }}
+  ReverseProxy__Clusters__{{ $name }}__Destinations__primary__Address: {{ $address | quote }}
+  {{- end }}
+  {{- with .Values.otlpEndpoint }}
+  OTEL_EXPORTER_OTLP_ENDPOINT: {{ . | quote }}
+  {{- end }}
