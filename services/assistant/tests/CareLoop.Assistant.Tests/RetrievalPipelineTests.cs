@@ -127,6 +127,15 @@ public sealed class RetrievalPipelineTests
     }
 
     [Fact]
+    public async Task A_stage_that_times_out_is_skipped_rather_than_cancelling_the_turn()
+    {
+        var retrieval = await Pipeline(Corpus.Retriever, new ThrowingStage(Stages.Vector, new TaskCanceledException("HttpClient timeout"))).RetrieveAsync("how do I weigh myself", Corpus.Ruth, 3, Ct);
+
+        Assert.NotEmpty(retrieval.Sources);
+        Assert.True(retrieval.Stages.Single(s => s.Stage == Stages.Vector).Skipped);
+    }
+
+    [Fact]
     public void Graph_anchors_come_from_the_persona_and_from_question_words_that_name_a_node()
     {
         var stage = new GraphStage(new InMemoryKnowledgeGraph(Corpus.Graph), Corpus.Graph);
@@ -148,10 +157,10 @@ public sealed class RetrievalPipelineTests
         Assert.StartsWith("Recognising low blood glucose. ", hit.Source.Text);
     }
 
-    private sealed class ThrowingStage(string name) : ISearchStage
+    private sealed class ThrowingStage(string name, Exception? failure = null) : ISearchStage
     {
         public string Name => name;
 
-        public Task<IReadOnlyList<Hit>> SearchAsync(string question, PatientContext patient, int limit, CancellationToken ct) => throw new HttpRequestException("down");
+        public Task<IReadOnlyList<Hit>> SearchAsync(string question, PatientContext patient, int limit, CancellationToken ct) => throw failure ?? new HttpRequestException("down");
     }
 }

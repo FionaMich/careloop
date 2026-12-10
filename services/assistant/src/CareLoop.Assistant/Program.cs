@@ -14,10 +14,10 @@ if (await HealthProbe.RunIfRequestedAsync(args) is { } probeExitCode)
     return probeExitCode;
 }
 
-// --smoke: one live question for the Ruth persona, no database or broker; prints outcome and token counts, never the key.
+// --smoke [question]: one live question for the Ruth persona, no database or broker; prints outcome and token counts, never the key.
 if (args.Contains(Smoke.Argument))
 {
-    return await Smoke.RunAsync();
+    return await Smoke.RunAsync(args.SkipWhile(a => a != Smoke.Argument).Skip(1).FirstOrDefault());
 }
 
 var builder = WebApplication.CreateBuilder(args);
@@ -74,7 +74,7 @@ public static class AssistantServices
             services.AddHttpClient<IEmbedder, OllamaEmbedder>(http =>
             {
                 http.BaseAddress = new Uri(ollama.BaseUrl);
-                http.Timeout = TimeSpan.FromSeconds(10);
+                http.Timeout = TimeSpan.FromSeconds(60); // the first call embeds the whole corpus while Ollama loads the model
             });
             services.AddSingleton<ISearchStage>(sp => new VectorStage(sp.GetRequiredService<IEmbedder>(), sp.GetRequiredService<KeywordRetriever>().Chunks));
         }
