@@ -52,8 +52,9 @@ resource "azurerm_resource_policy_assignment" "allowed_registry" {
   policy_definition_id = "${local.policy_definitions}/febd0533-8e55-448f-b837-bd0e06f16469"
 
   parameters = jsonencode({
-    effect                      = { value = "Deny" }
-    allowedContainerImagesRegex = { value = "^${replace(var.allowed_registry_login_server, ".", "\\.")}/.+$" }
+    effect = { value = "Deny" }
+    # Our registry, plus cert-manager's ACME solver pod, which it starts in the workload namespace for HTTP-01.
+    allowedContainerImagesRegex = { value = "^(${replace(var.allowed_registry_login_server, ".", "\\.")}/.+|quay\\.io/jetstack/cert-manager-acmesolver:.+)$" }
     excludedNamespaces          = { value = local.system_namespaces }
     namespaces                  = { value = [var.workload_namespace] }
   })
