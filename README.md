@@ -102,7 +102,7 @@ Events carry identifiers only. A service that needs a name or a date of birth as
 | `make test-contract` | Pact contracts between products. |
 | `make eval` | The assistant's golden set against `evals/thresholds.yaml`; CI blocks a merge below them (day 2). |
 | `make chaos` | Toxiproxy: killed consumers, cut networks, latency, duplicates, clock skew (day 3). |
-| `make load` | k6 against readings ingest and the worklist, recording requests per second, p95 latency, error rate and replica count (day 3). |
+| `make load` | k6 against readings ingest (the busiest path), straight at the service because the gateway limits one client to 100 requests a minute; writes the summary to `artifacts/load/`. First result below under Scaling. |
 | `make test-all` | All of the above, as CI runs it. |
 
 Rules that keep tests trustworthy: fakes for every outside system (recorded Epic responses, fake senders), frozen clocks, fixed seeds, named personas shared by tests and demos ("Ruth, 72, heart failure, on warfarin"), property-based tests for parsers and rules (FsCheck), and test names that state the behaviour ("enrolling a deceased patient is refused").
@@ -116,6 +116,20 @@ The assistant and the lab agents are measured, not trusted. Versioned golden set
 ## Scaling
 
 Services are stateless behind the gateway; state lives in each service's database and the queues. KEDA scales APIs on HTTP requests and workers on queue length, down to zero when idle. Events partitioned by patient id let consumers run in parallel without losing order. `make load` runs before every release and the numbers (requests per second, p95, error rate, replicas started, the bottleneck found and the fix) are recorded per service. The honest trade-off: microservices add network hops, eventual consistency and more to operate; this build pays that on purpose to show independent scaling, and controls it with the outbox, idempotent handlers, contract tests, tracing and chaos tests.
+
+**First measurement, on the laptop (10 December 2026).** k6 ramped readings ingest from 20 to 300 requests a second for four and a half minutes against the Compose stack on a slow spinning disk.
+
+| Measure | Result |
+| --- | --- |
+| Requests completed | 15,837 at 57 a second; 28,262 arrivals dropped because every virtual user was waiting |
+| p95 latency | 11.6 s (median 0.47 s, minimum 13 ms) |
+| Error rate | 46.9% |
+| Bottleneck | Postgres. Commits took about 2 s on this disk, the readings pool grew until the server's 100 connection slots ran out (error 53300, 4,830 times), and care-coordination's sequential inbox consumer fell to under one message a second with a 6,600-message backlog |
+| Fix | Every service's Npgsql pool is now capped at 20 by default in the shared platform, so one hot service cannot take the slots the other four need; the queue absorbed the spike instead of losing it (no dead letters); the per-patient-ordered consumer stays sequential by design and is the next thing to shard by patient id. The same test runs again on AKS against Azure Database for PostgreSQL in step 12b, where the disk is not the limit |
+
+![k6 summary: 57 requests a second, p95 11.6 s, 47% failed, with the Postgres connection-slot error and the two-second COMMIT that explain it](.github/readme/12-compose-e2e/04-k6-baseline.jpg)
+
+![RabbitMQ management page during the run: care-coordination.inbox at 6,596 messages ready, 17 a second arriving and 0.4 a second delivered, every dead-letter queue at zero](.github/readme/12-compose-e2e/03-rabbitmq-backlog.jpg)
 
 ## Apps
 

@@ -1,11 +1,15 @@
 using CareLoop.EpicIntegration.Domain;
 using CareLoop.Platform.Data;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace CareLoop.EpicIntegration.Infrastructure;
 
-public sealed class EpicIntegrationDb(DbContextOptions<EpicIntegrationDb> options) : CareLoopDbContext(options)
+public sealed class EpicIntegrationDb(DbContextOptions<EpicIntegrationDb> options) : CareLoopDbContext(options), IDataProtectionKeyContext
 {
+    /// <summary>Data Protection key ring, so every replica unprotects the Epic tokens its siblings protected.</summary>
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
+
     public DbSet<EpicLink> EpicLinks => Set<EpicLink>();
 
     public DbSet<SmartSession> SmartSessions => Set<SmartSession>();

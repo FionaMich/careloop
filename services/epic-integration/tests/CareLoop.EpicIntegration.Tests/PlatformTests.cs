@@ -1,5 +1,7 @@
 using System.Net;
 using CareLoop.Platform.Logging;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Npgsql;
@@ -71,5 +73,26 @@ public sealed class PlatformTests(IntegrationFixture fixture)
         await using var count = new NpgsqlCommand("SELECT count(*) FROM processed_events WHERE event_id = @id", connection);
         count.Parameters.AddWithValue("id", @event.EventId);
         Assert.Equal(1L, await count.ExecuteScalarAsync(ct));
+    }
+}
+
+[Collection(IntegrationCollection.Name)]
+public sealed class KeyRingTests(IntegrationFixture fixture)
+{
+    [Fact]
+    public async Task A_second_replica_unprotects_a_token_the_first_protected()
+    {
+        var protectedToken = fixture.App.Services.GetRequiredService<Infrastructure.TokenProtector>().ProtectVerifier("verifier-from-replica-one");
+
+        // A separate container with its own Data Protection provider: the only thing it shares with the host is the database.
+        var services = new ServiceCollection();
+        services.AddDbContext<Infrastructure.EpicIntegrationDb>(o => CareLoop.Platform.CareLoopService.UseDatabase(o, fixture.AppConnectionString));
+        services.AddDataProtection().SetApplicationName("careloop-epic-integration").PersistKeysToDbContext<Infrastructure.EpicIntegrationDb>();
+        await using var replicaTwo = services.BuildServiceProvider();
+
+        var unprotected = new Infrastructure.TokenProtector(replicaTwo.GetRequiredService<Microsoft.AspNetCore.DataProtection.IDataProtectionProvider>()).UnprotectVerifier(protectedToken);
+
+        Assert.Equal("verifier-from-replica-one", unprotected);
+        Assert.True(await fixture.QueryAsync(db => db.DataProtectionKeys.AnyAsync()), "the key ring should be stored in data_protection_keys");
     }
 }
