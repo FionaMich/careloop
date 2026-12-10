@@ -19,11 +19,14 @@ spec:
   destination:
     server: https://kubernetes.default.svc
     namespace: cert-manager
-  # cert-manager injects its own CA bundle into the webhook after install; that field is not drift.
+  # cert-manager injects its CA bundle into the webhook, and AKS's admission enforcer adds a namespace
+  # selector that keeps system namespaces out; neither is drift.
   ignoreDifferences:
     - group: admissionregistration.k8s.io
       kind: ValidatingWebhookConfiguration
-      jqPathExpressions: [".webhooks[].clientConfig.caBundle"]
+      jqPathExpressions:
+        - ".webhooks[].clientConfig.caBundle"
+        - ".webhooks[].namespaceSelector"
   syncPolicy:
     automated:
       prune: true
