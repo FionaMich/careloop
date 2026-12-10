@@ -105,6 +105,7 @@ module "messaging" {
   location            = var.location
   resource_group_name = azurerm_resource_group.this.name
   topics              = var.topics
+  subscriptions       = var.subscriptions
   tags                = local.tags
 }
 

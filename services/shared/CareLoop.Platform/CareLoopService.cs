@@ -1,4 +1,7 @@
+using System.Collections.Concurrent;
 using System.Text.Json.Serialization;
+using Azure.Core;
+using Azure.Identity;
 using CareLoop.Platform.Data;
 using CareLoop.Platform.Logging;
 using CareLoop.Platform.Messaging;
@@ -19,6 +22,8 @@ using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 using Scalar.AspNetCore;
 using Wolverine;
+using Wolverine.AzureServiceBus;
+using Wolverine.Configuration;
 using Wolverine.EntityFrameworkCore;
 using Wolverine.ErrorHandling;
 using Wolverine.Postgresql;
@@ -36,12 +41,20 @@ public sealed class CareLoopServiceOptions
 
     public IReadOnlyList<string> CanaryValues { get; set; } = Canary.Values;
 
+    /// <summary>The one inbox this service listens on and the exchanges (topics) it takes events from. Null for publish-only services.</summary>
+    public Inbox? Inbox { get; set; }
+
     public string ExchangeName => $"careloop.{ServiceName}";
 }
 
+/// <summary>An inbox queue bound to other services' exchanges: a RabbitMQ queue locally, a Service Bus subscription of the same name on each topic in the cloud.</summary>
+public sealed record Inbox(string Queue, params string[] Exchanges);
+
 /// <summary>
 /// Configuration keys every service reads: <c>ConnectionStrings:Database</c> (least-privilege app login),
-/// <c>ConnectionStrings:Migrations</c> (schema owner, only with MigrateOnStartup), <c>RabbitMq:Uri</c>,
+/// <c>ConnectionStrings:Migrations</c> (schema owner, only with MigrateOnStartup), <c>RabbitMq:Uri</c> (local) or
+/// <c>ServiceBus:Namespace</c> (cloud; the pod's workload identity signs in), <c>Database:EntraAuth</c> (true in the cloud:
+/// the connection string has no password and the workload identity's token is used instead),
 /// <c>MigrateOnStartup</c>, <c>CANARY_VALUES</c> and <c>OTEL_EXPORTER_OTLP_ENDPOINT</c>.
 /// </summary>
 public static class CareLoopService
@@ -52,8 +65,10 @@ public static class CareLoopService
         where TDb : CareLoopDbContext
     {
         var config = builder.Configuration;
-        var database = Required(config.GetConnectionString("Database"), "ConnectionStrings:Database");
-        var rabbitMq = new Uri(Required(config["RabbitMq:Uri"], "RabbitMq:Uri"));
+        var entraAuth = config.GetValue<bool>("Database:EntraAuth");
+        var database = DataSourceFor(Required(config.GetConnectionString("Database"), "ConnectionStrings:Database"), entraAuth);
+        var serviceBus = config["ServiceBus:Namespace"];
+        var rabbitMq = serviceBus is null ? new Uri(Required(config["RabbitMq:Uri"], "RabbitMq:Uri")) : null;
         options.MigrateOnStartup |= config.GetValue<bool>("MigrateOnStartup");
 
         builder.AddTelemetry(options);
@@ -75,13 +90,15 @@ public static class CareLoopService
         builder.Services.AddDbContextWithWolverineIntegration<TDb>(db => UseDatabase(db, database), CareLoopDbContext.WolverineSchema);
         if (options.MigrateOnStartup)
         {
-            var migrations = config.GetConnectionString("Migrations") ?? database;
+            var migrations = config.GetConnectionString("Migrations") is { } owner ? DataSourceFor(owner, entraAuth) : database;
             builder.Services.AddHostedService(sp => new MigrateOnStartup<TDb>(sp, migrations));
         }
 
-        builder.Services.AddHealthChecks()
-            .AddDbContextCheck<TDb>("postgres", tags: [ReadyTag])
-            .AddCheck("rabbitmq", new RabbitMqHealthCheck(rabbitMq), tags: [ReadyTag]);
+        var health = builder.Services.AddHealthChecks().AddDbContextCheck<TDb>("postgres", tags: [ReadyTag]);
+        if (rabbitMq is not null)
+        {
+            health.AddCheck("rabbitmq", new RabbitMqHealthCheck(rabbitMq), tags: [ReadyTag]);
+        }
 
         builder.Host.UseWolverine(opts =>
         {
@@ -98,14 +115,46 @@ public static class CareLoopService
                 .RetryWithCooldown(TimeSpan.FromMilliseconds(100), TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(2))
                 .Then.MoveToErrorQueue();
 
-            opts.UseRabbitMq(rabbitMq)
-                .AutoProvision()
-                .CustomizeDeadLetterQueueing(new DeadLetterQueue($"{options.ExchangeName}.dead-letter"));
-            opts.Publish(rule =>
+            if (rabbitMq is not null)
             {
-                rule.MessagesImplementing<IntegrationEvent>();
-                rule.ToRabbitExchange(options.ExchangeName);
-            });
+                opts.UseRabbitMq(rabbitMq)
+                    .AutoProvision()
+                    .CustomizeDeadLetterQueueing(new DeadLetterQueue($"{options.ExchangeName}.dead-letter"));
+                opts.Publish(rule =>
+                {
+                    rule.MessagesImplementing<IntegrationEvent>();
+                    rule.ToRabbitExchange(options.ExchangeName);
+                });
+                if (options.Inbox is { } inbox)
+                {
+                    var rabbit = opts.ConfigureRabbitMq();
+                    foreach (var exchange in inbox.Exchanges)
+                    {
+                        rabbit.BindExchange(exchange).ToQueue(inbox.Queue);
+                    }
+
+                    // Sequential keeps one patient's events in order on this replica; shard by patient id when one consumer is too slow.
+                    opts.ListenToRabbitQueue(inbox.Queue).Sequential();
+                }
+            }
+            else
+            {
+                // Topics and subscriptions are created by Terraform (infra/modules/messaging); the identity can only send and receive.
+                // Service Bus has its own dead-letter queue per subscription, so no custom dead-letter endpoint here.
+                opts.UseAzureServiceBus(serviceBus!, new DefaultAzureCredential()).SystemQueuesAreEnabled(false);
+                opts.Publish(rule =>
+                {
+                    rule.MessagesImplementing<IntegrationEvent>();
+                    rule.ToAzureServiceBusTopic(options.ExchangeName);
+                });
+                if (options.Inbox is { } inbox)
+                {
+                    foreach (var exchange in inbox.Exchanges)
+                    {
+                        opts.ListenToAzureServiceBusSubscription(inbox.Queue).FromTopic(exchange).TopicIsExternallyOwned().Sequential();
+                    }
+                }
+            }
         });
 
         return builder;
@@ -133,7 +182,33 @@ public static class CareLoopService
     public const int DefaultMaxPoolSize = 20;
 
     public static void UseDatabase(DbContextOptionsBuilder db, string connectionString) =>
-        db.UseNpgsql(WithPoolCap(connectionString)).UseSnakeCaseNamingConvention();
+        UseDatabase(db, DataSourceFor(connectionString, entraAuth: false));
+
+    public static void UseDatabase(DbContextOptionsBuilder db, NpgsqlDataSource dataSource) =>
+        db.UseNpgsql(dataSource).UseSnakeCaseNamingConvention();
+
+    private const string PostgresTokenScope = "https://ossrdbms-aad.database.windows.net/.default";
+    private static readonly ConcurrentDictionary<string, NpgsqlDataSource> DataSources = new();
+
+    /// <summary>
+    /// One pooled data source per connection string. With <paramref name="entraAuth"/> the password is an Entra token for the
+    /// pod's workload identity, refreshed before it expires, so no database password exists anywhere.
+    /// </summary>
+    public static NpgsqlDataSource DataSourceFor(string connectionString, bool entraAuth) =>
+        DataSources.GetOrAdd($"{entraAuth}|{WithPoolCap(connectionString)}", _ =>
+        {
+            var source = new NpgsqlDataSourceBuilder(WithPoolCap(connectionString));
+            if (entraAuth)
+            {
+                var credential = new DefaultAzureCredential();
+                source.UsePeriodicPasswordProvider(
+                    async (_, ct) => (await credential.GetTokenAsync(new TokenRequestContext([PostgresTokenScope]), ct)).Token,
+                    successRefreshInterval: TimeSpan.FromMinutes(45),
+                    failureRefreshInterval: TimeSpan.FromSeconds(10));
+            }
+
+            return source.Build();
+        });
 
     public static string WithPoolCap(string connectionString)
     {
@@ -195,14 +270,14 @@ public static class CareLoopService
     private static string Required(string? value, string key) =>
         string.IsNullOrWhiteSpace(value) ? throw new InvalidOperationException($"Missing configuration value '{key}'.") : value;
 
-    private sealed class MigrateOnStartup<TDb>(IServiceProvider services, string connectionString) : IHostedLifecycleService
+    private sealed class MigrateOnStartup<TDb>(IServiceProvider services, NpgsqlDataSource dataSource) : IHostedLifecycleService
         where TDb : DbContext
     {
         // StartingAsync runs before any hosted service's StartAsync, so the schema exists before Wolverine starts.
         public async Task StartingAsync(CancellationToken cancellationToken)
         {
             var builder = new DbContextOptionsBuilder<TDb>();
-            UseDatabase(builder, connectionString);
+            UseDatabase(builder, dataSource);
             await using var db = ActivatorUtilities.CreateInstance<TDb>(services, builder.Options);
             await db.Database.MigrateAsync(cancellationToken);
         }

@@ -49,7 +49,8 @@ jobs:
              && git diff --quiet "$BEFORE" "$GITHUB_SHA" -- infra; then
             infra=false
           fi
-          services=$(for f in services/*/Dockerfile; do [ -f "$f" ] && basename "$(dirname "$f")"; done | jq -R . | jq -sc .)
+          # Every service with a Dockerfile, plus the gateway, which lives outside services/.
+          services=$( (for f in services/*/Dockerfile; do [ -f "$f" ] && basename "$(dirname "$f")"; done; echo gateway) | jq -R . | jq -sc .)
           echo "infra=$infra" >> "$GITHUB_OUTPUT"
           echo "services=${services:-[]}" >> "$GITHUB_OUTPUT"
           echo "infra=$infra services=${services:-[]}"
@@ -134,7 +135,7 @@ jobs:
         with:
           # Every Dockerfile builds from the repository root (shared project, props and global.json live there).
           context: .
-          file: services/${{ matrix.service }}/Dockerfile
+          file: ${{ matrix.service == 'gateway' && 'gateway/Dockerfile' || format('services/{0}/Dockerfile', matrix.service) }}
           load: true
           push: false
           tags: ${{ steps.registry.outputs.image }}

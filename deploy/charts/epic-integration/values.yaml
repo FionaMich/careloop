@@ -23,7 +23,7 @@ config:
   ASPNETCORE_ENVIRONMENT: Production
   OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector.observability:4317
 
-# Secret with ConnectionStrings__Database and RabbitMq__Uri, synced from Key Vault by the CSI driver.
+# Optional secret for settings that cannot be plain config. Empty in the cloud: Postgres and Service Bus take the workload identity token (Database__EntraAuth, ServiceBus__Namespace).
 existingSecret: epic-integration-secrets
 
 # Client id from `terraform output service_identity_client_ids`; the identity is trusted only by this service account.

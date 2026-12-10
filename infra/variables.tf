@@ -144,6 +144,15 @@ variable "topics" {
   default     = ["careloop.care-record", "careloop.readings", "careloop.care-coordination"]
 }
 
+variable "subscriptions" {
+  description = "Service Bus subscriptions per topic, one per consuming service inbox (see each service's Program.cs)."
+  type        = map(list(string))
+  default = {
+    "careloop.care-record" = ["readings.care-record", "care-coordination.inbox"]
+    "careloop.readings"    = ["care-coordination.inbox"]
+  }
+}
+
 variable "workload_namespace" {
   description = "Kubernetes namespace the services run in. Federated credentials and the policy scope depend on it."
   type        = string
