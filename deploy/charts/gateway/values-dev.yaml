@@ -4,4 +4,4 @@ ingress:
   host: careloop.57.165.171.147.nip.io
 image:
   repository: crcareloopdevcus8a56.azurecr.io/careloop/gateway
-  tag: 060fd10ea078
+  tag: aad0cfee57e1
