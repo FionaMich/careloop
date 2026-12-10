@@ -431,7 +431,9 @@ The pods above were waiting for a secret that nothing should ever write. Azure D
 
 Two defects showed up only on the real cluster: the gateway image declared its user by name, which Kubernetes cannot prove is non-root (fixed with the numeric uid the .NET base image exports), and epic-integration refused to start without its Epic client id and SMART redirect address, which the dev values now carry. One replica per service in dev, because the canary step briefly doubles the pods and the two-node cluster has no room for more.
 
-The ingress asks cert-manager for a Let's Encrypt certificate through a ClusterIssuer synced by Argo CD, so the gateway serves TLS as soon as the certificate issues. The load test in the Scaling section ran against this cluster.
+The ingress asks cert-manager for a Let's Encrypt certificate through a ClusterIssuer that Argo CD syncs like everything else. Two things stood in the way, both visible in Git: Azure Policy refused the ACME solver pod because it runs in the workload namespace from a registry that is not ours (the policy now admits that one image), and Argo CD reported cert-manager as drifted because AKS's admission enforcer edits the webhook (ignored). The gateway now answers over HTTPS with HSTS on, and `make load-aks` in the Scaling section ran against this cluster.
+
+![Terminal proof of TLS: the gateway-tls certificate Ready, an HTTP/2 response with Strict-Transport-Security from the public host, the Let's Encrypt issuer and validity dates from openssl, and the ready endpoint over https listing every service up](.github/readme/12b-aks-deploy/06-tls.jpg)
 
 Principles applied: a pipeline you can rerun is worth more than one that worked once; fail on known vulnerabilities, then fix the dependency rather than the gate.
 
