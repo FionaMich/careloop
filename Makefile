@@ -49,8 +49,12 @@ eval: ## AI evaluation suite: evals/assistant/golden.jsonl against evals/thresho
 chaos: ## Fault injection with Toxiproxy
 	@echo "no chaos suite yet (day 3)"; exit 0
 
-load: ## k6 load tests on the busiest paths
-	@echo "no load tests yet (day 3)"; exit 0
+LOAD_BASE_URL ?= http://readings:8080
+load: ## k6 on the busiest path, readings ingest, straight at the service (the gateway limits one client to 100 requests a minute); stack must be up; results in artifacts/load/
+	mkdir -p artifacts/load
+	docker run --rm --network careloop_default -u $$(id -u) \
+	  -v $(PWD)/services/readings/load:/scripts:ro -v $(PWD)/artifacts/load:/out \
+	  -e BASE_URL=$(LOAD_BASE_URL) grafana/k6 run --summary-export /out/readings-ingest.json /scripts/ingest.js
 
 cluster-up: ## Local kind cluster with Tilt
 	@echo "day 3"; exit 0

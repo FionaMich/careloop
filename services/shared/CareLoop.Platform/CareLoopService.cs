@@ -129,8 +129,22 @@ public static class CareLoopService
         return app.MapGroup("/v1");
     }
 
+    /// <summary>Default per-process pool cap, so one hot service cannot take every slot on the shared Postgres server (53300).</summary>
+    public const int DefaultMaxPoolSize = 20;
+
     public static void UseDatabase(DbContextOptionsBuilder db, string connectionString) =>
-        db.UseNpgsql(connectionString).UseSnakeCaseNamingConvention();
+        db.UseNpgsql(WithPoolCap(connectionString)).UseSnakeCaseNamingConvention();
+
+    public static string WithPoolCap(string connectionString)
+    {
+        var builder = new Npgsql.NpgsqlConnectionStringBuilder(connectionString);
+        if (!connectionString.Contains("Pool Size", StringComparison.OrdinalIgnoreCase) && !connectionString.Contains("MaxPoolSize", StringComparison.OrdinalIgnoreCase))
+        {
+            builder.MaxPoolSize = DefaultMaxPoolSize;
+        }
+
+        return builder.ConnectionString;
+    }
 
     private static void AddTelemetry(this WebApplicationBuilder builder, CareLoopServiceOptions options)
     {

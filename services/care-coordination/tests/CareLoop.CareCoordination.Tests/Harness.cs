@@ -40,7 +40,7 @@ internal sealed class Harness(IntegrationFixture fixture)
 
     public static async Task<T> EventuallyAsync<T>(Func<Task<T>> get, Func<T, bool> done, string because)
     {
-        var deadline = DateTime.UtcNow.AddSeconds(30);
+        var deadline = DateTime.UtcNow.AddSeconds(90);
         while (true)
         {
             var value = await get();

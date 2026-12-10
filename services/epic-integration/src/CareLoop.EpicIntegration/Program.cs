@@ -14,7 +14,9 @@ builder.AddCareLoopService<EpicIntegrationDb>(new CareLoopServiceOptions { Servi
 builder.Services.AddOptions<EpicOptions>().BindConfiguration("Epic").ValidateDataAnnotations().ValidateOnStart();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddMemoryCache();
-builder.Services.AddDataProtection().SetApplicationName("careloop-epic-integration");
+// Keys live in this service's own database, not the pod's file system, so tokens survive restarts and scale-out.
+// shortcut: keys are stored unwrapped, enough for the Compose stack; wrap them with Key Vault (ProtectKeysWithAzureKeyVault) before AKS production.
+builder.Services.AddDataProtection().SetApplicationName("careloop-epic-integration").PersistKeysToDbContext<EpicIntegrationDb>();
 builder.Services.AddSingleton<TokenProtector>();
 builder.Services.AddScoped<EpicSync>();
 builder.Services.AddExceptionHandler<EpicExceptionHandler>();
