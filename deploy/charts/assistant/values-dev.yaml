@@ -1,6 +1,6 @@
 image:
   repository: crcareloopdevcus8a56.azurecr.io/careloop/assistant
-  tag: aad0cfee57e1
+  tag: 5a3c9f2efa89
 # One small node in dev: one replica per service.
 replicaCount: 1
 # Nothing secret is needed: Postgres and Service Bus both accept the pod's workload identity token.
