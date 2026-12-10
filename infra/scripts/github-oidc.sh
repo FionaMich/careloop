@@ -63,8 +63,15 @@ assign() {
 PLAN_ID="$(ensure_app careloop-gh-plan)"
 DEPLOY_ID="$(ensure_app careloop-gh-deploy)"
 
+# GitHub now presents subjects with the owner and repository ids embedded (repo:owner@id/name@id:...),
+# so both forms are registered; the id form survives a rename, the plain form keeps older runners working.
+OWNER_ID="$(gh api "users/${REPO%%/*}" -q .id)"
+REPO_ID="$(gh api "repos/${REPO}" -q .id)"
+REPO_WITH_IDS="${REPO%%/*}@${OWNER_ID}/${REPO##*/}@${REPO_ID}"
 ensure_federated_credential "$PLAN_ID" "pull-request" "repo:${REPO}:pull_request"
+ensure_federated_credential "$PLAN_ID" "pull-request-ids" "repo:${REPO_WITH_IDS}:pull_request"
 ensure_federated_credential "$DEPLOY_ID" "environment-production" "repo:${REPO}:environment:production"
+ensure_federated_credential "$DEPLOY_ID" "environment-production-ids" "repo:${REPO_WITH_IDS}:environment:production"
 
 assign "$PLAN_ID" "Reader" "$RG_ID"
 assign "$PLAN_ID" "Storage Blob Data Reader" "$SA_ID"
