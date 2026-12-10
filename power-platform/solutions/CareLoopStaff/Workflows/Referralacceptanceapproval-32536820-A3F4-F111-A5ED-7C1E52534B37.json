@@ -1,0 +1,148 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_commondataserviceforapps": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "cl_sharedcommondataserviceforapps_35318"
+        },
+        "api": {
+          "name": "shared_commondataserviceforapps"
+        }
+      },
+      "shared_approvals": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "cl_sharedapprovals"
+        },
+        "api": {
+          "name": "shared_approvals"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "Referral approver (cl_ReferralApprover)": {
+          "defaultValue": "",
+          "type": "String",
+          "metadata": {
+            "schemaName": "cl_ReferralApprover",
+            "description": "Work account that receives referral acceptance requests"
+          }
+        }
+      },
+      "triggers": {
+        "When_a_referral_is_sent": {
+          "type": "OpenApiConnectionWebhook",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_commondataserviceforapps",
+              "operationId": "SubscribeWebhookTrigger",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+            },
+            "parameters": {
+              "subscriptionRequest/message": 4,
+              "subscriptionRequest/entityname": "cl_referral",
+              "subscriptionRequest/scope": 4,
+              "subscriptionRequest/filterexpression": "cl_status eq 543210000"
+            },
+            "authentication": "@parameters('$authentication')"
+          }
+        }
+      },
+      "actions": {
+        "Start_and_wait_for_an_approval": {
+          "type": "OpenApiConnectionWebhook",
+          "runAfter": {},
+          "inputs": {
+            "host": {
+              "connectionName": "shared_approvals",
+              "operationId": "StartAndWaitForAnApproval",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_approvals"
+            },
+            "parameters": {
+              "approvalType": "Basic",
+              "WebhookApprovalCreationInput/title": "@{concat('Referral ', triggerOutputs()?['body/cl_name'], ': ', triggerOutputs()?['body/cl_specialty'])}",
+              "WebhookApprovalCreationInput/assignedTo": "@parameters('Referral approver (cl_ReferralApprover)')",
+              "WebhookApprovalCreationInput/details": "@{concat('Urgency: ', coalesce(triggerOutputs()?['body/_cl_urgency_label'], 'not set'), '. Due by: ', coalesce(triggerOutputs()?['body/cl_dueby'], 'not set'), '. Synthetic data; open the referral in the CareLoop staff app for the case.')}",
+              "WebhookApprovalCreationInput/enableNotifications": true,
+              "WebhookApprovalCreationInput/enableReassignment": true
+            },
+            "authentication": "@parameters('$authentication')"
+          }
+        },
+        "Approved": {
+          "type": "If",
+          "runAfter": {
+            "Start_and_wait_for_an_approval": [
+              "Succeeded"
+            ]
+          },
+          "expression": {
+            "and": [
+              {
+                "equals": [
+                  "@outputs('Start_and_wait_for_an_approval')?['body/outcome']",
+                  "Approve"
+                ]
+              }
+            ]
+          },
+          "actions": {
+            "Mark_referral_accepted": {
+              "type": "OpenApiConnection",
+              "runAfter": {},
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "UpdateRecord",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "cl_referrals",
+                  "recordId": "@triggerOutputs()?['body/cl_referralid']",
+                  "item/cl_status": 543210001,
+                  "item/cl_acceptedby": "@coalesce(outputs('Start_and_wait_for_an_approval')?['body/responses']?[0]?['responder']?['email'], outputs('Start_and_wait_for_an_approval')?['body/responses']?[0]?['responder']?['userPrincipalName'])"
+                },
+                "authentication": "@parameters('$authentication')"
+              }
+            }
+          },
+          "else": {
+            "actions": {
+              "Note_rejection": {
+                "type": "OpenApiConnection",
+                "runAfter": {},
+                "inputs": {
+                  "host": {
+                    "connectionName": "shared_commondataserviceforapps",
+                    "operationId": "UpdateRecord",
+                    "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                  },
+                  "parameters": {
+                    "entityName": "cl_referrals",
+                    "recordId": "@triggerOutputs()?['body/cl_referralid']",
+                    "item/cl_notes": "@concat('Acceptance declined by ', coalesce(outputs('Start_and_wait_for_an_approval')?['body/responses']?[0]?['responder']?['email'], outputs('Start_and_wait_for_an_approval')?['body/responses']?[0]?['responder']?['userPrincipalName']), ': ', coalesce(outputs('Start_and_wait_for_an_approval')?['body/responses'][0]?['comments'], 'no comment'))"
+                  },
+                  "authentication": "@parameters('$authentication')"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "templateName": null
+  },
+  "schemaVersion": "1.0.0.0"
+}

@@ -456,7 +456,13 @@ The default grid is replaced on the Cases view by a Power Apps component framewo
 
 ![Active case reasons view: 222 rows of alert, missed check-in and overdue referral reasons with their codes and observed time](.github/readme/10-power-apps-staff/04-case-reasons.jpg)
 
-What crossed into Dataverse is the minimum: case and reason ids, patient ids, codes and status. No names, no readings, no free text from a patient. The environment sits in the North America geography (the tenant only offers macro-region placement, so it landed in Canada), recorded in the residency register. Power Automate approvals and the DLP policy are the next tickets on this section.
+Every sent referral has to be accepted by a person before anything else happens to it. That approval is a Power Automate cloud flow, `Referral acceptance approval`, created by `power-platform/scripts/flow.py` straight into the solution rather than drawn in the designer: a Dataverse trigger on Referral rows whose status is Sent, an Approvals "start and wait" step assigned to the account in the `cl_ReferralApprover` environment variable, and a condition that marks the row Accepted with the responder's account on approve, or writes the decline and its comment into the notes on reject. The approval text carries the referral title, specialty, urgency and due date only; nothing about the patient leaves Dataverse. The flow definition and the environment variable are exported with the rest of the solution; the variable's value stays out of Git so each environment names its own approver.
+
+![The flow in the Power Automate designer: trigger "When a referral is sent", then "Start and wait for an approval", then an "Approved" condition whose True branch runs "Mark referral accepted" and whose False branch holds one action](.github/readme/10-power-apps-staff/05-approval-flow.jpg)
+
+![The flow's 28-day run history: four runs on 10 December, all Succeeded, each lasting between 44 seconds and four and a half minutes while a person answered the approval](.github/readme/10-power-apps-staff/06-approval-runs.jpg)
+
+What crossed into Dataverse is the minimum: case and reason ids, patient ids, codes and status. No names, no readings, no free text from a patient. The environment sits in the North America geography (the tenant only offers macro-region placement, so it landed in Canada), recorded in the residency register. The DLP policy is the remaining ticket on this section.
 
 Principles applied: build the staff app the way the services are built, from code that reruns; the design system is the brand, so the code component borrows the same tokens; the least data that answers the question is the data that moves.
 
