@@ -56,6 +56,12 @@ resource "azurerm_postgresql_flexible_server_active_directory_administrator" "th
   object_id           = var.entra_admin_object_id
   principal_name      = var.entra_admin_name
   principal_type      = var.entra_admin_type
+
+  # Azure stores principal_name truncated to 64 characters, so a long UPN would force a
+  # destroy-and-recreate on every apply (and the delete times out). The object id is the identity.
+  lifecycle {
+    ignore_changes = [principal_name]
+  }
 }
 
 # Databases are created through the Azure management API, so GitHub runners can do it.
