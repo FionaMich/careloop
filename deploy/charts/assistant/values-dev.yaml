@@ -1,6 +1,6 @@
 image:
   repository: crcareloopdevcus8a56.azurecr.io/careloop/assistant
-  tag: a5796d6c85d4
+  tag: 24547fb107d8
 # One small node in dev: one replica per service.
 replicaCount: 1
 # Postgres and Service Bus take the workload identity token. The Anthropic key is the one secret, read from Key
