@@ -36,10 +36,11 @@ public sealed class ConversationApiTests(IntegrationFixture fixture)
         Assert.Equal([MessageRole.Patient, MessageRole.Assistant], read.Messages.Select(m => m.Role));
 
         var events = await fixture.QueryAsync(db => db.AiEvents.Where(e => e.ConversationId == conversation.Id).OrderBy(e => e.Role).ToListAsync(Ct));
-        Assert.Equal([CallRole.Answer, CallRole.Verify], events.Select(e => e.Role));
+        Assert.Equal([CallRole.Answer, CallRole.Grade, CallRole.Verify], events.Select(e => e.Role));
         Assert.All(events, e => Assert.Equal("us", e.Region));
         Assert.All(events, e => Assert.True(e.InputTokens > 0));
         Assert.Contains("corpus: home-blood-pressure", events[0].Sources);
+        Assert.All(events, e => Assert.Contains("\"keyword\"", e.RetrievalStages));
     }
 
     [Fact]
@@ -71,7 +72,7 @@ public sealed class ConversationApiTests(IntegrationFixture fixture)
 
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/v1/conversations/{conversation.Id}", Ct)).StatusCode);
         Assert.Equal(0, await fixture.QueryAsync(db => db.Messages.CountAsync(m => m.ConversationId == conversation.Id, Ct)));
-        Assert.Equal(2, await fixture.QueryAsync(db => db.AiEvents.CountAsync(e => e.ConversationId == conversation.Id, Ct)));
+        Assert.Equal(3, await fixture.QueryAsync(db => db.AiEvents.CountAsync(e => e.ConversationId == conversation.Id, Ct)));
     }
 
     [Fact]

@@ -18,6 +18,10 @@ public sealed class ModelOptions
 
     public int VerifyMaxTokens { get; set; } = 512;
 
+    public int GradeMaxTokens { get; set; } = 128;
+
+    public int RewriteMaxTokens { get; set; } = 128;
+
     public string EmergencyNumber { get; set; } = "911";
 
     /// <summary>Where care-record, readings and care-coordination are reached: the YARP gateway, prefix per service.</summary>

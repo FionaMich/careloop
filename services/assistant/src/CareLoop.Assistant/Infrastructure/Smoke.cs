@@ -2,6 +2,7 @@ using CareLoop.Assistant.Domain;
 using CareLoop.Assistant.Models;
 using CareLoop.Assistant.Retrieval;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace CareLoop.Assistant.Infrastructure;
 
@@ -40,7 +41,25 @@ public static class Smoke
         }
 
         var corpus = FindUp(Path.Combine("services", "assistant", "corpus")) ?? Path.Combine(AppContext.BaseDirectory, "corpus");
-        var pipeline = new RetrievalPipeline([KeywordRetriever.FromDirectory(corpus)], Microsoft.Extensions.Logging.Abstractions.NullLogger<RetrievalPipeline>.Instance);
+        // Whatever is configured joins the pipeline: Ollama (OLLAMA_BASE_URL) and Neo4j (NEO4J_URI); the rest is reported skipped.
+        var documents = CorpusDocument.FromDirectory(corpus);
+        var keyword = new KeywordRetriever(documents);
+        var stages = new List<ISearchStage> { keyword };
+        if (config["OLLAMA_BASE_URL"] is { Length: > 0 } ollamaUrl)
+        {
+            var http = new HttpClient { BaseAddress = new Uri(ollamaUrl), Timeout = TimeSpan.FromSeconds(10) };
+            stages.Add(new VectorStage(new OllamaEmbedder(http, new OllamaOptions { BaseUrl = ollamaUrl }), keyword.Chunks));
+        }
+
+        if (config["NEO4J_URI"] is { Length: > 0 } neo4jUri)
+        {
+            var content = GraphContent.From(documents);
+            var graph = new Neo4jKnowledgeGraph(new Neo4jOptions { Uri = neo4jUri, User = config["NEO4J_USER"] ?? "neo4j", Password = config["NEO4J_PASSWORD"] ?? "" });
+            await graph.LoadAsync(content, CancellationToken.None);
+            stages.Add(new GraphStage(graph, content));
+        }
+
+        var pipeline = new RetrievalPipeline(stages, gateway, new CorrectiveOptions(), NullLogger<RetrievalPipeline>.Instance);
         var engine = new AnswerEngine(gateway, pipeline, options);
         Turn turn;
         try

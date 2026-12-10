@@ -6,7 +6,7 @@ public enum Outcome { Answered, Refused, EmergencyPath, Handover, Unavailable }
 public enum MessageRole { Patient, Assistant }
 
 /// <summary>Which prompt a model call served. Gate rows record a turn the model never saw.</summary>
-public enum CallRole { Gate, Answer, Verify }
+public enum CallRole { Gate, Answer, Verify, Grade, Rewrite }
 
 /// <summary>One piece of evidence the answer may cite, by the tag the patient sees, for example <c>[corpus: daily-weight]</c>.</summary>
 public sealed record Source(string Tag, string Text);
