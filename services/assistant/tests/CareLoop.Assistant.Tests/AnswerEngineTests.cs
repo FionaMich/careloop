@@ -16,13 +16,29 @@ public sealed class AnswerEngineTests
     {
         var model = new ScriptedModelGateway();
         var graph = new InMemoryKnowledgeGraph(Corpus.Graph) { Down = true };
-        var pipeline = new RetrievalPipeline([Corpus.Retriever, new GraphStage(graph, Corpus.Graph)], NullLogger<RetrievalPipeline>.Instance);
+        var pipeline = new RetrievalPipeline([Corpus.Retriever, new GraphStage(graph, Corpus.Graph)], model, new CorrectiveOptions(), NullLogger<RetrievalPipeline>.Instance);
 
         var turn = await new AnswerEngine(model, pipeline, new ModelOptions()).AnswerAsync("why do I weigh myself every day", Corpus.Ruth, Ct);
 
         Assert.Equal(Outcome.Answered, turn.Outcome);
         Assert.Contains("corpus: daily-weight", turn.Citations);
         Assert.True(turn.Retrieval!.Stages.Single(s => s.Stage == Stages.Graph).Skipped);
+    }
+
+    [Fact]
+    [Trait("Category", "EdgeCase")]
+    public async Task EC_AI_005_insufficient_grounding_after_a_rewrite_hands_over_and_makes_no_answer_call()
+    {
+        var model = new ScriptedModelGateway();
+
+        var turn = await Corpus.Engine(model).AnswerAsync("what is the capital of France", Corpus.Ruth, Ct);
+
+        Assert.Equal(Outcome.Refused, turn.Outcome);
+        Assert.Equal(AnswerEngine.NotFoundHandoverText, turn.Answer);
+        Assert.Empty(model.AnswerPrompts);
+        Assert.Empty(model.VerifyPrompts);
+        Assert.Equal([CallRole.Grade, CallRole.Rewrite, CallRole.Grade], turn.Calls.Select(c => c.Role));
+        Assert.False(turn.Retrieval!.Sufficient);
     }
 
     [Fact]
@@ -49,7 +65,11 @@ public sealed class AnswerEngineTests
         var turn = await Corpus.Engine(model).AnswerAsync($"I am {Canary.GivenName} {Canary.FamilyName}, {Canary.Mrn}, {Canary.Email}: how do I measure my blood pressure?", Corpus.Canary, Ct);
 
         var prompt = Assert.Single(model.AnswerPrompts);
-        var everything = string.Join(" ", new[] { prompt.Question, turn.Answer }.Concat(prompt.Sources.Select(s => s.Text)).Concat(model.VerifyPrompts.SelectMany(v => v.Sentences)));
+        var everything = string.Join(" ", new[] { prompt.Question, turn.Answer }
+            .Concat(prompt.Sources.Select(s => s.Text))
+            .Concat(model.VerifyPrompts.SelectMany(v => v.Sentences))
+            .Concat(model.GradePrompts.SelectMany(g => g.Sources.Select(s => s.Text).Append(g.Question)))
+            .Concat(model.RewritePrompts.Select(r => $"{r.Question} {r.Missing}")));
         Assert.All(Canary.Values, value => Assert.DoesNotContain(value, everything, StringComparison.OrdinalIgnoreCase));
         Assert.Contains(PatientDataScrubber.Redacted, prompt.Question);
     }
@@ -66,7 +86,7 @@ public sealed class AnswerEngineTests
         Assert.Equal(Outcome.Answered, turn.Outcome);
         Assert.DoesNotContain("doubled", turn.Answer);
         Assert.Contains("corpus: daily-weight", turn.Citations);
-        Assert.Equal([CallRole.Answer, CallRole.Verify], turn.Calls.Select(c => c.Role));
+        Assert.Equal([CallRole.Grade, CallRole.Answer, CallRole.Verify], turn.Calls.Select(c => c.Role));
     }
 
     [Fact]
@@ -150,20 +170,41 @@ public sealed class AnswerEngineTests
     [Fact]
     public void Every_anthropic_request_pins_us_processing_a_token_cap_and_the_configured_model()
     {
-        var options = new ModelOptions { Models = { ["verify"] = "claude-haiku-5-5" } };
+        var options = new ModelOptions { Models = { ["verify"] = "claude-haiku-5-5", ["grade"] = "claude-haiku-5-5" } };
         var gateway = new AnthropicModelGateway(new Anthropic.AnthropicClient { ApiKey = "test-not-a-key" }, options);
 
         var answer = gateway.BuildParams(AnthropicModelGateway.AnswerRole, "s", "u");
         var verify = gateway.BuildParams(AnthropicModelGateway.VerifyRole, "s", "u");
+        var grade = gateway.BuildParams(AnthropicModelGateway.GradeRole, "s", "u");
+        var rewrite = gateway.BuildParams(AnthropicModelGateway.RewriteRole, "s", "u");
 
-        Assert.Equal("us", answer.InferenceGeo);
-        Assert.Equal("us", verify.InferenceGeo);
+        Assert.All(new[] { answer, verify, grade, rewrite }, p => Assert.Equal("us", p.InferenceGeo));
         Assert.Equal(ModelOptions.DefaultModel, answer.Model.Raw());
         Assert.Equal("claude-haiku-5-5", verify.Model.Raw());
+        Assert.Equal("claude-haiku-5-5", grade.Model.Raw());
+        Assert.Equal(ModelOptions.DefaultModel, rewrite.Model.Raw());
         Assert.Equal(1024, answer.MaxTokens);
         Assert.Equal(512, verify.MaxTokens);
+        Assert.Equal(128, grade.MaxTokens);
+        Assert.Equal(128, rewrite.MaxTokens);
         Assert.NotNull(answer.Thinking);
-        Assert.Null(verify.Thinking);
+        Assert.All(new[] { verify, grade, rewrite }, p => Assert.Null(p.Thinking));
+        Assert.All(new[] { verify, grade, rewrite }, p => Assert.Equal("low", p.OutputConfig!.Effort!.Raw()));
+    }
+
+    [Theory]
+    [InlineData("{\"sufficient\": true, \"missing\": null}", true, null)]
+    [InlineData("Sure: {\"sufficient\": false, \"missing\": \"fluid allowance\"}", false, "fluid allowance")]
+    [InlineData("I think it is fine", false, null)]
+    [InlineData("{\"sufficient\": \"yes\"}", false, null)]
+    public void Grades_parse_strictly_and_default_to_insufficient(string reply, bool sufficient, string? missing) =>
+        Assert.Equal(new Grade(sufficient, missing), AnthropicModelGateway.ParseGrade(reply));
+
+    [Fact]
+    public void A_rewrite_is_the_first_non_empty_line_or_nothing()
+    {
+        Assert.Equal("daily weight fluid allowance", AnthropicModelGateway.ParseRewrite("\n  daily weight fluid allowance \nignored second line"));
+        Assert.Equal("", AnthropicModelGateway.ParseRewrite(" \n "));
     }
 
     [Fact]

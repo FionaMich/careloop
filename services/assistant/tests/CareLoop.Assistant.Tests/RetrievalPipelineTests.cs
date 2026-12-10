@@ -8,7 +8,50 @@ public sealed class RetrievalPipelineTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static RetrievalPipeline Pipeline(params ISearchStage[] stages) => new(stages, NullLogger<RetrievalPipeline>.Instance);
+    private static RetrievalPipeline Pipeline(params ISearchStage[] stages) => Pipeline(new ScriptedModelGateway(), stages);
+
+    private static RetrievalPipeline Pipeline(ScriptedModelGateway model, params ISearchStage[] stages) => new(stages, model, new CorrectiveOptions(), NullLogger<RetrievalPipeline>.Instance);
+
+    [Fact]
+    public async Task An_insufficient_grade_rewrites_the_question_and_runs_the_stages_again()
+    {
+        var model = new ScriptedModelGateway();
+        model.ScriptedGrades.Enqueue(false);
+        model.ScriptedGrades.Enqueue(true);
+
+        var retrieval = await Pipeline(model, Corpus.Retriever).RetrieveAsync("how do I weigh myself in the morning", Corpus.Ruth, 3, Ct);
+
+        Assert.True(retrieval.Sufficient);
+        Assert.Equal("weigh myself morn guidance", retrieval.RewrittenQuestion);
+        Assert.Equal([CallRole.Grade, CallRole.Rewrite, CallRole.Grade], retrieval.Calls.Select(c => c.Role));
+        Assert.Equal(2, retrieval.Stages.Count(s => s.Stage == Stages.Keyword));
+        Assert.Equal("weigh", Assert.Single(model.RewritePrompts).Missing);
+        Assert.Contains("care plan", model.GradePrompts.First().Sources.Select(s => s.Tag));
+    }
+
+    [Fact]
+    public async Task Two_insufficient_grades_report_the_retrieval_as_insufficient_with_the_best_sources_so_far()
+    {
+        var model = new ScriptedModelGateway();
+
+        var retrieval = await Pipeline(model, Corpus.Retriever).RetrieveAsync("what is the capital of France", Corpus.Ruth, 3, Ct);
+
+        Assert.False(retrieval.Sufficient);
+        Assert.Equal("capital france guidance", retrieval.RewrittenQuestion);
+        Assert.Equal([CallRole.Grade, CallRole.Rewrite, CallRole.Grade], retrieval.Calls.Select(c => c.Role));
+    }
+
+    [Fact]
+    public async Task With_correction_off_nothing_is_graded()
+    {
+        var model = new ScriptedModelGateway();
+        var pipeline = new RetrievalPipeline([Corpus.Retriever], model, new CorrectiveOptions { Enabled = false }, NullLogger<RetrievalPipeline>.Instance);
+
+        var retrieval = await pipeline.RetrieveAsync("what is the capital of France", Corpus.Ruth, 3, Ct);
+
+        Assert.True(retrieval.Sufficient);
+        Assert.Equal(0, model.Calls);
+    }
 
     [Fact]
     public void Fusion_ranks_a_source_found_by_two_stages_above_one_found_first_by_a_single_stage()
@@ -69,7 +112,7 @@ public sealed class RetrievalPipelineTests
         Assert.Equal("corpus: daily-weight", retrieval.Sources[0].Tag);
         Assert.True(retrieval.Sufficient);
         Assert.Equal(
-            [(Stages.Keyword, false), (Stages.Vector, true), (Stages.Graph, true), (Stages.Fusion, false)],
+            [(Stages.Keyword, false), (Stages.Vector, true), (Stages.Graph, true), (Stages.Fusion, false), (Stages.Grade, false)],
             retrieval.Stages.Select(s => (s.Stage, s.Skipped)));
         Assert.Equal(retrieval.Sources.Count, retrieval.Stages.Single(s => s.Stage == Stages.Keyword).Hits);
     }

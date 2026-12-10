@@ -21,23 +21,49 @@ public sealed partial class ScriptedModelGateway : IModelGateway
 
     public ConcurrentQueue<VerifyPrompt> VerifyPrompts { get; } = new();
 
-    public int Calls => AnswerPrompts.Count + VerifyPrompts.Count;
+    public ConcurrentQueue<GradePrompt> GradePrompts { get; } = new();
+
+    public ConcurrentQueue<RewritePrompt> RewritePrompts { get; } = new();
+
+    public int Calls => AnswerPrompts.Count + VerifyPrompts.Count + GradePrompts.Count + RewritePrompts.Count;
 
     /// <summary>Sentences the fake appends to every answer, for example an uncited claim or an invented fact.</summary>
     public List<string> ExtraSentences { get; } = [];
+
+    /// <summary>When not empty, grades come from here in order instead of from word overlap, so a test can force a rewrite.</summary>
+    public Queue<bool> ScriptedGrades { get; } = new();
 
     /// <summary>When set, every call throws, as a provider outage would.</summary>
     public bool Down { get; set; }
 
     public bool IsConfigured => true;
 
+    /// <summary>Sufficient when any source's text or tag shares a stemmed word with the question; otherwise the first question word is missing.</summary>
+    public Task<ModelReply<Grade>> GradeAsync(GradePrompt prompt, CancellationToken cancellationToken)
+    {
+        ThrowIfDown();
+        GradePrompts.Enqueue(prompt);
+        var asked = KeywordRetriever.Tokenise(prompt.Question).ToList();
+        var sufficient = ScriptedGrades.TryDequeue(out var scripted) ? scripted : prompt.Sources.Any(s => Shares(s, asked));
+        return Task.FromResult(new ModelReply<Grade>(new Grade(sufficient, sufficient ? null : asked.FirstOrDefault()), Call(CallRole.Grade, prompt.Question.Length, 12)));
+    }
+
+    /// <summary>The question with its stop words removed and "guidance" appended: deterministic, and never longer than the original.</summary>
+    public Task<ModelReply<string>> RewriteAsync(RewritePrompt prompt, CancellationToken cancellationToken)
+    {
+        ThrowIfDown();
+        RewritePrompts.Enqueue(prompt);
+        var rewritten = string.Join(" ", KeywordRetriever.Tokenise(prompt.Question).Append("guidance"));
+        return Task.FromResult(new ModelReply<string>(rewritten, Call(CallRole.Rewrite, prompt.Question.Length, rewritten.Length)));
+    }
+
     public Task<ModelReply<string>> AnswerAsync(AnswerPrompt prompt, CancellationToken cancellationToken)
     {
         ThrowIfDown();
         AnswerPrompts.Enqueue(prompt);
         // Only sources that share a stemmed word with the question, so an off-topic question gets no grounded sentence.
-        var asked = KeywordRetriever.Tokenise(prompt.Question).ToHashSet();
-        var relevant = prompt.Sources.Where(s => KeywordRetriever.Tokenise(s.Text).Any(asked.Contains));
+        var asked = KeywordRetriever.Tokenise(prompt.Question).ToList();
+        var relevant = prompt.Sources.Where(s => Shares(s, asked));
         var sentences = relevant.Select(s => $"{FirstSentence(s.Text)} [{s.Tag}]").Concat(ExtraSentences);
         var text = string.Join(" ", sentences);
         return Task.FromResult(new ModelReply<string>(text.Length == 0 ? "I cannot answer that from your records." : text, Call(CallRole.Answer, prompt.Question.Length + prompt.Sources.Sum(s => s.Text.Length), text.Length)));
@@ -65,6 +91,9 @@ public sealed partial class ScriptedModelGateway : IModelGateway
     }
 
     private static ModelCall Call(CallRole role, int input, int output) => new(role, Model, "fake", "us", input / 4, output / 4, 1);
+
+    // The tag counts too, so a graph source such as [graph: Furosemide -> daily-weight] is relevant to a question naming the medicine.
+    private static bool Shares(Source source, IReadOnlyList<string> asked) => KeywordRetriever.Tokenise($"{source.Tag} {source.Text}").Any(asked.Contains);
 
     private static string FirstSentence(string text) => AnswerEngine.SplitSentences(text)[0];
 
@@ -197,6 +226,13 @@ public static class Corpus
         [],
         []);
 
-    public static AnswerEngine Engine(IModelGateway gateway) =>
-        new(gateway, new RetrievalPipeline([Retriever], NullLogger<RetrievalPipeline>.Instance), new ModelOptions { EmergencyNumber = "911" });
+    /// <summary>The full pipeline on fakes: keyword, hashing vectors, the in-memory graph and correction through the given gateway.</summary>
+    public static RetrievalPipeline Pipeline(IModelGateway gateway, bool corrective = true) =>
+        new(
+            [Retriever, new VectorStage(new HashingEmbedder(), Retriever.Chunks), new GraphStage(new InMemoryKnowledgeGraph(Graph), Graph)],
+            gateway,
+            new CorrectiveOptions { Enabled = corrective },
+            NullLogger<RetrievalPipeline>.Instance);
+
+    public static AnswerEngine Engine(IModelGateway gateway) => new(gateway, Pipeline(gateway), new ModelOptions { EmergencyNumber = "911" });
 }

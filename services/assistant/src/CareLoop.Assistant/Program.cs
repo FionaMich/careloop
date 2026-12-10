@@ -80,6 +80,7 @@ public static class AssistantServices
             services.AddSingleton<IEmbedder, NullEmbedder>();
         }
 
+        services.AddSingleton(config.GetSection("Assistant:Corrective").Get<CorrectiveOptions>() ?? new CorrectiveOptions());
         services.AddSingleton<IRetriever, RetrievalPipeline>();
         services.AddSingleton<AnswerEngine>();
         services.AddHttpClient<IPatientContextSource, UpstreamPatientContextSource>(http =>
