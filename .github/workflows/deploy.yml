@@ -132,7 +132,9 @@ jobs:
       - name: Build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
-          context: services/${{ matrix.service }}
+          # Every Dockerfile builds from the repository root (shared project, props and global.json live there).
+          context: .
+          file: services/${{ matrix.service }}/Dockerfile
           load: true
           push: false
           tags: ${{ steps.registry.outputs.image }}
