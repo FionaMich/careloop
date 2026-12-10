@@ -1,6 +1,6 @@
 image:
   repository: crcareloopdevcus8a56.azurecr.io/careloop/epic-integration
-  tag: 060fd10ea078
+  tag: aad0cfee57e1
 # One small node in dev: one replica per service.
 replicaCount: 1
 # Nothing secret is needed: Postgres and Service Bus both accept the pod's workload identity token.
