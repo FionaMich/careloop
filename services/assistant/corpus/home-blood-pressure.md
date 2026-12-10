@@ -1,3 +1,9 @@
+---
+programmes: Hypertension
+medicines: Amlodipine
+readings: BloodPressure
+conditions: Hypertension
+---
 # Measuring blood pressure at home
 
 Synthetic approved material for the CareLoop assistant. Each section stands alone and can be cited on its own.

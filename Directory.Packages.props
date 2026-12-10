@@ -38,5 +38,8 @@
     <PackageVersion Include="Hl7.Fhir.R4" Version="6.10.0" />
     <PackageVersion Include="WireMock.Net.Minimal" Version="2.36.0" />
     <PackageVersion Include="Anthropic" Version="13.19.0" />
+    <!-- Driver 5.x on purpose: 6.x changes the session API and is not needed for a six-document graph. -->
+    <PackageVersion Include="Neo4j.Driver" Version="5.28.4" />
+    <PackageVersion Include="Testcontainers.Neo4j" Version="4.17.0" />
   </ItemGroup>
 </Project>

@@ -5,6 +5,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
     <PackageReference Include="Anthropic" />
+    <PackageReference Include="Neo4j.Driver" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../../shared/CareLoop.Platform/CareLoop.Platform.csproj" />

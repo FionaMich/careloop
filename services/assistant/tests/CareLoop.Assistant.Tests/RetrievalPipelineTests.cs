@@ -83,6 +83,28 @@ public sealed class RetrievalPipelineTests
         Assert.True(retrieval.Stages.Single(s => s.Stage == Stages.Vector).Skipped);
     }
 
+    [Fact]
+    public void Graph_anchors_come_from_the_persona_and_from_question_words_that_name_a_node()
+    {
+        var stage = new GraphStage(new InMemoryKnowledgeGraph(Corpus.Graph), Corpus.Graph);
+
+        var anchors = stage.Anchors("Is my glucose reading related to furosemide, and what about Ruth?", Corpus.Ruth);
+
+        Assert.Equal(["HeartFailure", "Warfarin", "Furosemide", "Weight", "HeartRate", "glucose"], anchors);
+    }
+
+    [Fact]
+    public async Task The_graph_stage_cites_the_section_a_medicine_is_linked_to_even_when_no_word_matches()
+    {
+        var stage = new GraphStage(new InMemoryKnowledgeGraph(Corpus.Graph), Corpus.Graph);
+
+        var hits = await stage.SearchAsync("tell me more", new PatientContext([], [], [new("Metformin", "500 mg", "at 08:00", false)], [], [], []), 3, Ct);
+
+        var hit = Assert.Single(hits);
+        Assert.Equal("graph: Metformin -> hypoglycaemia-recognition", hit.Source.Tag);
+        Assert.StartsWith("Recognising low blood glucose. ", hit.Source.Text);
+    }
+
     private sealed class ThrowingStage(string name) : ISearchStage
     {
         public string Name => name;

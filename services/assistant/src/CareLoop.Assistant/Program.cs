@@ -45,8 +45,23 @@ public static class AssistantServices
         services.AddHealthChecks().AddCheck<ModelHealthCheck>("model-provider", tags: ["ready"]);
 
         // The project copies services/assistant/corpus beside the binaries, so the base directory holds it in tests, `dotnet run` and the image.
-        services.AddSingleton(_ => KeywordRetriever.FromDirectory(Path.Combine(AppContext.BaseDirectory, options.CorpusPath)));
+        var corpus = CorpusDocument.FromDirectory(Path.Combine(AppContext.BaseDirectory, options.CorpusPath));
+        services.AddSingleton(new KeywordRetriever(corpus));
         services.AddSingleton<ISearchStage>(sp => sp.GetRequiredService<KeywordRetriever>());
+        services.AddSingleton(GraphContent.From(corpus));
+
+        var neo4j = config.GetSection("Neo4j").Get<Neo4jOptions>() ?? new Neo4jOptions();
+        neo4j.Uri = config["NEO4J_URI"] ?? neo4j.Uri;
+        neo4j.User = config["NEO4J_USER"] ?? neo4j.User;
+        neo4j.Password = config["NEO4J_PASSWORD"] ?? neo4j.Password;
+        services.AddSingleton(neo4j);
+        services.AddSingleton<Neo4jKnowledgeGraph>();
+        services.AddSingleton<IKnowledgeGraph>(sp => sp.GetRequiredService<Neo4jKnowledgeGraph>());
+        if (neo4j.Uri.Length > 0)
+        {
+            services.AddSingleton<ISearchStage, GraphStage>();
+            services.AddHostedService<GraphLoader>();
+        }
 
         var ollama = config.GetSection("Ollama").Get<OllamaOptions>() ?? new OllamaOptions();
         ollama.BaseUrl = config["OLLAMA_BASE_URL"] ?? ollama.BaseUrl;

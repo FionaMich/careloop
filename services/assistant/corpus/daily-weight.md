@@ -1,3 +1,9 @@
+---
+programmes: HeartFailure
+medicines: Furosemide
+readings: Weight
+conditions: Heart failure
+---
 # Daily weight in heart failure
 
 Synthetic approved material for the CareLoop assistant. Each section stands alone and can be cited on its own.

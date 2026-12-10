@@ -8,6 +8,7 @@
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Testcontainers.PostgreSql" />
     <PackageReference Include="Testcontainers.RabbitMq" />
+    <PackageReference Include="Testcontainers.Neo4j" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/CareLoop.Assistant/CareLoop.Assistant.csproj" />

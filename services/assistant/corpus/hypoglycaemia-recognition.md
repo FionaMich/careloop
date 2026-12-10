@@ -1,3 +1,9 @@
+---
+programmes: Diabetes
+medicines: Metformin, Insulin
+readings: Glucose
+conditions: Diabetes
+---
 # Recognising low blood glucose
 
 Synthetic approved material for the CareLoop assistant. It describes how to recognise low glucose; it gives no dosing advice, because doses are set by the care team.

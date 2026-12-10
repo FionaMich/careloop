@@ -121,6 +121,54 @@ public sealed class HashingEmbedder : IEmbedder
     }
 }
 
+/// <summary>
+/// The same graph the loader puts in Neo4j, walked in memory: one- and two-hop paths from each anchor to a section,
+/// ordered by hop count then slug, one path per section. The eval runs on this so it never needs Docker.
+/// </summary>
+public sealed class InMemoryKnowledgeGraph(GraphContent content) : IKnowledgeGraph
+{
+    /// <summary>When set, every expansion throws, as a graph store that is down would.</summary>
+    public bool Down { get; set; }
+
+    public bool IsConfigured => true;
+
+    public Task<IReadOnlyList<GraphPath>> ExpandAsync(IReadOnlyList<string> anchors, int limit, CancellationToken ct)
+    {
+        if (Down)
+        {
+            throw new InvalidOperationException("graph down");
+        }
+
+        var sections = content.Sections.ToDictionary(s => s.Slug);
+        var paths = new List<(int Hops, GraphPath Path)>();
+        foreach (var anchor in anchors)
+        {
+            foreach (var first in content.Edges.Where(e => string.Equals(e.From, anchor, StringComparison.OrdinalIgnoreCase)))
+            {
+                if (first.ToLabel == GraphContent.Section)
+                {
+                    paths.Add((1, Path(first.From, first.Type, sections[first.To])));
+                    continue;
+                }
+
+                foreach (var second in content.Edges.Where(e => e.FromLabel == first.ToLabel && e.From == first.To && e.ToLabel == GraphContent.Section))
+                {
+                    paths.Add((2, Path(first.From, $"{first.Type}->{second.Type}", sections[second.To])));
+                }
+            }
+        }
+
+        return Task.FromResult<IReadOnlyList<GraphPath>>(paths
+            .OrderBy(p => p.Hops).ThenBy(p => p.Path.SectionSlug, StringComparer.Ordinal).ThenBy(p => p.Path.From, StringComparer.Ordinal)
+            .DistinctBy(p => p.Path.SectionSlug)
+            .Take(limit)
+            .Select(p => p.Path)
+            .ToList());
+    }
+
+    private static GraphPath Path(string from, string relationship, GraphSection s) => new(from, relationship, s.Slug, s.Title, s.Text);
+}
+
 /// <summary>Patient records by id, set by each test; unknown patients get an empty context, as a down upstream would.</summary>
 public sealed class FakePatientContextSource : IPatientContextSource
 {
@@ -133,7 +181,11 @@ public sealed class FakePatientContextSource : IPatientContextSource
 public static class Corpus
 {
     /// <summary>The real corpus, copied beside the test binaries by the service project.</summary>
-    public static KeywordRetriever Retriever { get; } = KeywordRetriever.FromDirectory(Path.Combine(AppContext.BaseDirectory, "corpus"));
+    public static IReadOnlyList<CorpusDocument> Documents { get; } = CorpusDocument.FromDirectory(Path.Combine(AppContext.BaseDirectory, "corpus"));
+
+    public static KeywordRetriever Retriever { get; } = new(Documents);
+
+    public static GraphContent Graph { get; } = GraphContent.From(Documents);
 
     public static readonly PatientContext Ruth = Smoke.Ruth;
 
