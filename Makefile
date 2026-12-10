@@ -4,7 +4,7 @@ SHELL := /bin/bash
 DOTNET ?= $(shell command -v dotnet 2>/dev/null || echo $(HOME)/.dotnet/dotnet)
 COMPOSE := docker compose
 
-.PHONY: help power-schema power-sync power-pcf new-service test-template up down seed test test-edge test-e2e test-contract eval chaos load cluster-up screenshots chain chain-bench deploy destroy test-all build mobile test-mobile
+.PHONY: help power-schema power-sync power-pcf new-service test-template up down seed test test-edge test-e2e test-contract eval chaos load load-aks cluster-up screenshots chain chain-bench deploy destroy test-all build mobile test-mobile
 
 help: ## List commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -55,6 +55,16 @@ load: ## k6 on the busiest path, readings ingest, straight at the service (the g
 	docker run --rm --network careloop_default -u $$(id -u) \
 	  -v $(PWD)/services/readings/load:/scripts:ro -v $(PWD)/artifacts/load:/out \
 	  -e BASE_URL=$(LOAD_BASE_URL) grafana/k6 run --summary-export /out/readings-ingest.json /scripts/ingest.js
+
+load-aks: ## k6 readings ingest run inside the AKS cluster as a Job (needs KUBECONFIG); summary in artifacts/load/aks-readings-ingest.txt
+	mkdir -p artifacts/load
+	kubectl apply -f deploy/load/k6-job.yaml --dry-run=client -o yaml >/dev/null
+	kubectl create namespace load --dry-run=client -o yaml | kubectl apply -f -
+	kubectl -n load create configmap k6-scripts --from-file=services/readings/load/ingest.js --dry-run=client -o yaml | kubectl apply -f -
+	kubectl -n load delete job k6-readings-ingest --ignore-not-found
+	kubectl apply -f deploy/load/k6-job.yaml
+	kubectl -n load wait --for=condition=complete --timeout=10m job/k6-readings-ingest || true
+	kubectl -n load logs job/k6-readings-ingest | tee artifacts/load/aks-readings-ingest.txt
 
 cluster-up: ## Local kind cluster with Tilt
 	@echo "day 3"; exit 0
