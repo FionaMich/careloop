@@ -13,6 +13,6 @@ WORKDIR /app
 COPY --from=build /out .
 ENV ASPNETCORE_URLS=http://+:8080
 EXPOSE 8080
-USER app
+USER $APP_UID
 HEALTHCHECK --interval=15s --timeout=3s --retries=3 CMD ["dotnet", "CareLoop.Gateway.dll", "--healthcheck"]
 ENTRYPOINT ["dotnet", "CareLoop.Gateway.dll"]

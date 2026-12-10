@@ -12,3 +12,7 @@ config:
   ConnectionStrings__Database: "Host=psql-careloop-dev-cus-8a56.postgres.database.azure.com;Database=epic-integration;Username=id-epic-integration-careloop-dev-cus;SslMode=Require"
   ServiceBus__Namespace: sbns-careloop-dev-cus-8a56.servicebus.windows.net
   MigrateOnStartup: "true"
+  # Epic on FHIR non-production client id (public by design) and the SMART callback on the dev ingress.
+  Epic__ClientId: 6a3c23e8-e3be-4e3a-b2d5-7acc490fb547
+  Epic__RedirectUri: http://careloop.57.165.171.147.nip.io/smart/callback
+  Epic__Polling__Enabled: "false"

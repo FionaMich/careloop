@@ -1,0 +1,48 @@
+# One-off k6 run inside the cluster against the readings service, for `make load-aks`.
+# Runs in its own namespace: the careloop namespace admits only images from our registry.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: load
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: k6-readings-ingest
+  namespace: load
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 3600
+  template:
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 12345
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: k6
+          image: grafana/k6:1.5.0
+          args: ["run", "--summary-export", "/out/readings-ingest.json", "/scripts/ingest.js"]
+          env:
+            - name: BASE_URL
+              value: http://readings.careloop.svc.cluster.local
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests: { cpu: 200m, memory: 256Mi }
+            limits: { cpu: "1", memory: 512Mi }
+          volumeMounts:
+            - { name: scripts, mountPath: /scripts, readOnly: true }
+            - { name: out, mountPath: /out }
+      volumes:
+        - name: scripts
+          configMap:
+            name: k6-scripts
+        - name: out
+          emptyDir: {}
