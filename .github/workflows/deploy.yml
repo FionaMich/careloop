@@ -84,6 +84,12 @@ jobs:
           terraform apply -input=false -auto-approve -var-file=environments/dev.tfvars
       # command invoke runs inside the cluster through the Azure management API, so the
       # runner needs no route to a private or IP-restricted Kubernetes API server.
+      # The OIDC assertion lives five minutes; a long apply outlives it, so sign in again before more az calls.
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID_DEPLOY }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
       - name: Install Argo CD and the root app
         run: |
           az aks command invoke --resource-group "$RESOURCE_GROUP" --name "$AKS_NAME" \
