@@ -40,7 +40,8 @@ public static class Smoke
         }
 
         var corpus = FindUp(Path.Combine("services", "assistant", "corpus")) ?? Path.Combine(AppContext.BaseDirectory, "corpus");
-        var engine = new AnswerEngine(gateway, KeywordRetriever.FromDirectory(corpus), options);
+        var pipeline = new RetrievalPipeline([KeywordRetriever.FromDirectory(corpus)], Microsoft.Extensions.Logging.Abstractions.NullLogger<RetrievalPipeline>.Instance);
+        var engine = new AnswerEngine(gateway, pipeline, options);
         Turn turn;
         try
         {
@@ -57,6 +58,12 @@ public static class Smoke
         Console.WriteLine($"outcome:  {turn.Outcome}");
         Console.WriteLine($"answer:   {turn.Answer}");
         Console.WriteLine($"cites:    {string.Join(", ", turn.Citations)}");
+        foreach (var stage in turn.Retrieval?.Stages ?? [])
+        {
+            Console.WriteLine($"{stage.Stage,-8} hits={stage.Hits} ms={stage.Milliseconds}{(stage.Skipped ? " skipped" : "")}");
+        }
+
+        Console.WriteLine($"grade:    sufficient={turn.Retrieval?.Sufficient} rewritten={turn.Retrieval?.RewrittenQuestion is not null}");
         foreach (var call in turn.Calls)
         {
             Console.WriteLine($"{call.Role,-7} model={call.Model} region={call.Region} in={call.InputTokens} out={call.OutputTokens} latency={call.LatencyMs}ms");

@@ -1,6 +1,7 @@
 
 using CareLoop.Assistant.Domain;
 using CareLoop.Assistant.Models;
+using CareLoop.Assistant.Retrieval;
 using CareLoop.Platform.Logging;
 
 namespace CareLoop.Assistant.Tests;
@@ -153,16 +154,18 @@ public sealed class AnswerEngineTests
     [Fact]
     public void The_retriever_finds_the_right_document_deterministically()
     {
-        var first = Corpus.Retriever.Retrieve("how do I weigh myself in the morning");
-        var again = Corpus.Retriever.Retrieve("how do I weigh myself in the morning");
+        var first = Corpus.Retriever.Search("how do I weigh myself in the morning", 3);
+        var again = Corpus.Retriever.Search("how do I weigh myself in the morning", 3);
 
-        Assert.Equal("corpus: daily-weight", first[0].Tag);
+        Assert.Equal("corpus: daily-weight", first[0].Source.Tag);
         Assert.Equal(first, again);
         Assert.True(Corpus.Retriever.ChunkCount >= 20, $"expected the six documents to split into sections, got {Corpus.Retriever.ChunkCount}");
     }
 
-    private sealed class EmptyRetriever : Retrieval.IRetriever
+    /// <summary>No material, but graded sufficient, so the test reaches the answer and verification steps.</summary>
+    private sealed class EmptyRetriever : IRetriever
     {
-        public IReadOnlyList<Source> Retrieve(string question, int limit = 3) => [];
+        public Task<Retrieval.Retrieval> RetrieveAsync(string question, PatientContext patient, int limit, CancellationToken ct) =>
+            Task.FromResult(new Retrieval.Retrieval([], [], true, null));
     }
 }

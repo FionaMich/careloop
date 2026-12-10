@@ -78,6 +78,10 @@ namespace CareLoop.Assistant.Infrastructure.Migrations
                         .HasColumnType("character varying(10)")
                         .HasColumnName("region");
 
+                    b.Property<string>("RetrievalStages")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("retrieval_stages");
+
                     b.Property<string>("Role")
                         .IsRequired()
                         .HasMaxLength(10)

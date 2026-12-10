@@ -1,3 +1,4 @@
+using System.Text.Json;
 using CareLoop.Assistant.Domain;
 using CareLoop.Assistant.Models;
 using CareLoop.Platform.Logging;
@@ -8,6 +9,8 @@ namespace CareLoop.Assistant.Infrastructure;
 /// <summary>Persists what the engine decides. Every query is scoped to the session patient; another patient's conversation is simply not found.</summary>
 public sealed class ConversationCommands(AssistantDb db, AnswerEngine engine, IPatientContextSource patients, TimeProvider clock, ILogger<ConversationCommands> logger)
 {
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
     public async Task<Conversation> StartAsync(Guid patientId, CancellationToken cancellationToken)
     {
         var conversation = Conversation.Start(patientId, clock.GetUtcNow());
@@ -42,7 +45,7 @@ public sealed class ConversationCommands(AssistantDb db, AnswerEngine engine, IP
         }
         catch (ModelUnavailableException)
         {
-            db.AiEvents.Add(AiEvent.Record(conversation.Id, patientId, new ModelCall(CallRole.Answer, "", AnthropicModelGateway.Provider, "", 0, 0, 0), Outcome.Unavailable, [], now));
+            db.AiEvents.Add(AiEvent.Record(conversation.Id, patientId, new ModelCall(CallRole.Answer, "", AnthropicModelGateway.Provider, "", 0, 0, 0), Outcome.Unavailable, [], null, now));
             await db.SaveChangesAsync(cancellationToken);
             using (logger.BeginPatientScope(patientId))
             {
@@ -54,7 +57,8 @@ public sealed class ConversationCommands(AssistantDb db, AnswerEngine engine, IP
 
         var reply = Message.From(conversation, MessageRole.Assistant, turn.Answer, turn.Outcome, turn.Citations, now);
         db.Messages.Add(reply);
-        db.AiEvents.AddRange(turn.Calls.Select(call => AiEvent.Record(conversation.Id, patientId, call, turn.Outcome, turn.Sources, now)));
+        var stages = turn.Retrieval is { } retrieval ? JsonSerializer.Serialize(retrieval.Stages, Json) : null;
+        db.AiEvents.AddRange(turn.Calls.Select(call => AiEvent.Record(conversation.Id, patientId, call, turn.Outcome, turn.Sources, stages, now)));
         await db.SaveChangesAsync(cancellationToken);
         return reply;
     }

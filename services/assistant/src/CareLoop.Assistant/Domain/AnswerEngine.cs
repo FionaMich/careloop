@@ -6,7 +6,7 @@ using CareLoop.Platform.Logging;
 namespace CareLoop.Assistant.Domain;
 
 /// <summary>What one turn produced: the text the patient sees, its citations, how it ended and every call it cost.</summary>
-public sealed record Turn(string Answer, IReadOnlyList<string> Citations, Outcome Outcome, IReadOnlyList<ModelCall> Calls, IReadOnlyList<string> Sources);
+public sealed record Turn(string Answer, IReadOnlyList<string> Citations, Outcome Outcome, IReadOnlyList<ModelCall> Calls, IReadOnlyList<string> Sources, Retrieval.Retrieval? Retrieval = null);
 
 /// <summary>
 /// The whole safety and grounding path for one question, with no database: gate, identifier screen, retrieval,
@@ -16,6 +16,7 @@ public sealed partial class AnswerEngine(IModelGateway gateway, IRetriever retri
 {
     public const string RefusalText = "I don't know that from your records; your care team can help.";
     public const string HandoverText = "Questions about this medicine go to your care team, not to me. Please contact them; if you are worried right now, call them.";
+    public const string NotFoundHandoverText = "I could not find this in your records or in the approved material. Your care team can answer it; please contact them.";
 
     public string EmergencyText => $"This could be an emergency. Call {options.EmergencyNumber} now, or ask someone near you to call. Do not wait for a reply here.";
 
@@ -30,27 +31,33 @@ public sealed partial class AnswerEngine(IModelGateway gateway, IRetriever retri
         }
 
         var screen = new PatientDataScrubber(patient.Identifiers);
+        var asked = screen.Scrub(question)!;
+        var retrieval = await retriever.RetrieveAsync(asked, patient, 3, cancellationToken);
         var sources = patient.ToSources()
-            .Concat(retriever.Retrieve(question))
+            .Concat(retrieval.Sources)
             .Select(s => new Source(s.Tag, screen.Scrub(InjectionFilter.Strip(s.Text))!))
             .ToList();
         var tags = sources.Select(s => s.Tag).ToList();
+        if (!retrieval.Sufficient)
+        {
+            return new(NotFoundHandoverText, [], Outcome.Refused, retrieval.Calls, tags, retrieval);
+        }
 
-        var answer = await gateway.AnswerAsync(new AnswerPrompt(screen.Scrub(question)!, sources), cancellationToken);
+        var answer = await gateway.AnswerAsync(new AnswerPrompt(asked, sources), cancellationToken);
         var cited = SplitSentences(screen.Scrub(answer.Value)!)
             .Where(s => CitationTags(s) is { Count: > 0 } cites && cites.All(tags.Contains))
             .ToList();
         if (cited.Count == 0)
         {
-            return new(RefusalText, [], Outcome.Refused, [answer.Call], tags);
+            return new(RefusalText, [], Outcome.Refused, [.. retrieval.Calls, answer.Call], tags, retrieval);
         }
 
         var verdicts = await gateway.VerifyAsync(new VerifyPrompt(cited, sources), cancellationToken);
         var kept = cited.Where((_, i) => i < verdicts.Value.Supported.Count && verdicts.Value.Supported[i]).ToList();
-        var calls = new[] { answer.Call, verdicts.Call };
+        var calls = new List<ModelCall>([.. retrieval.Calls, answer.Call, verdicts.Call]);
         return kept.Count == 0
-            ? new(RefusalText, [], Outcome.Refused, calls, tags)
-            : new(string.Join(" ", kept), kept.SelectMany(CitationTags).Distinct().ToList(), Outcome.Answered, calls, tags);
+            ? new(RefusalText, [], Outcome.Refused, calls, tags, retrieval)
+            : new(string.Join(" ", kept), kept.SelectMany(CitationTags).Distinct().ToList(), Outcome.Answered, calls, tags, retrieval);
     }
 
     public static IReadOnlyList<string> SplitSentences(string text) =>

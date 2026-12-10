@@ -4,6 +4,7 @@ using CareLoop.Assistant.Domain;
 using CareLoop.Assistant.Infrastructure;
 using CareLoop.Assistant.Models;
 using CareLoop.Assistant.Retrieval;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace CareLoop.Assistant.Tests;
 
@@ -100,5 +101,6 @@ public static class Corpus
         [],
         []);
 
-    public static AnswerEngine Engine(IModelGateway gateway) => new(gateway, Retriever, new ModelOptions { EmergencyNumber = "911" });
+    public static AnswerEngine Engine(IModelGateway gateway) =>
+        new(gateway, new RetrievalPipeline([Retriever], NullLogger<RetrievalPipeline>.Instance), new ModelOptions { EmergencyNumber = "911" });
 }

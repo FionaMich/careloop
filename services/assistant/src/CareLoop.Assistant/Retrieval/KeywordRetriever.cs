@@ -7,7 +7,7 @@ namespace CareLoop.Assistant.Retrieval;
 /// BM25-lite over the corpus chunks: every <c>## </c> section of every <c>corpus/*.md</c> file is one self-contained
 /// unit tagged <c>[corpus: file-stem]</c>. In memory, deterministic, no network. Ties break on file then section order.
 /// </summary>
-public sealed partial class KeywordRetriever : IRetriever
+public sealed partial class KeywordRetriever : ISearchStage
 {
     private const double K1 = 1.2;
     private const double B = 0.75;
@@ -20,9 +20,9 @@ public sealed partial class KeywordRetriever : IRetriever
     private readonly Dictionary<string, int> documentFrequency = new(StringComparer.OrdinalIgnoreCase);
     private readonly double averageLength;
 
-    public KeywordRetriever(IEnumerable<(string Slug, string Markdown)> documents)
+    public KeywordRetriever(IEnumerable<CorpusDocument> documents)
     {
-        chunks = documents.SelectMany(d => Split(d.Slug, d.Markdown)).ToList();
+        chunks = documents.SelectMany(d => d.Sections.Select(text => Chunk.Of(d.Slug, text))).ToList();
         foreach (var term in chunks.SelectMany(c => c.Terms.Keys))
         {
             documentFrequency[term] = documentFrequency.GetValueOrDefault(term) + 1;
@@ -31,12 +31,18 @@ public sealed partial class KeywordRetriever : IRetriever
         averageLength = chunks.Count == 0 ? 1 : chunks.Average(c => c.Length);
     }
 
+    public string Name => Stages.Keyword;
+
     public int ChunkCount => chunks.Count;
 
-    public static KeywordRetriever FromDirectory(string path) =>
-        new(Directory.EnumerateFiles(path, "*.md").Order(StringComparer.Ordinal).Select(f => (Path.GetFileNameWithoutExtension(f), File.ReadAllText(f))));
+    /// <summary>Every chunk as the source it is cited by, in corpus order; the vector stage embeds these.</summary>
+    public IReadOnlyList<Source> Chunks => chunks.Select(c => c.Source).ToList();
 
-    public IReadOnlyList<Source> Retrieve(string question, int limit = 3)
+    public static KeywordRetriever FromDirectory(string path) => new(CorpusDocument.FromDirectory(path));
+
+    public Task<IReadOnlyList<Hit>> SearchAsync(string question, PatientContext patient, int limit, CancellationToken ct) => Task.FromResult(Search(question, limit));
+
+    public IReadOnlyList<Hit> Search(string question, int limit)
     {
         var query = Tokenise(question).Distinct().ToList();
         return chunks
@@ -44,7 +50,7 @@ public sealed partial class KeywordRetriever : IRetriever
             .Where(x => x.score > 0)
             .OrderByDescending(x => x.score).ThenBy(x => x.order)
             .Take(limit)
-            .Select(x => new Source($"corpus: {x.chunk.Slug}", x.chunk.Text))
+            .Select(x => new Hit(x.chunk.Source, Stages.Keyword, x.score))
             .ToList();
     }
 
@@ -59,26 +65,11 @@ public sealed partial class KeywordRetriever : IRetriever
         return idf * (tf * (K1 + 1)) / (tf + (K1 * (1 - B + (B * chunk.Length / averageLength))));
     }
 
-    private static IEnumerable<Chunk> Split(string slug, string markdown)
-    {
-        foreach (var section in Section().Split(markdown).Skip(1))
-        {
-            var text = Whitespace().Replace(section, " ").Trim();
-            if (text.Length == 0)
-            {
-                continue;
-            }
-
-            var terms = Tokenise(text).GroupBy(t => t, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.Count(), StringComparer.OrdinalIgnoreCase);
-            yield return new Chunk(slug, text, terms, terms.Values.Sum());
-        }
-    }
-
     /// <summary>Lower-cased, stop-word-free, stemmed tokens; the test fake judges relevance with the same tokens.</summary>
     public static IEnumerable<string> Tokenise(string text) =>
         Token().Matches(text.ToLowerInvariant()).Select(m => m.Value).Where(t => t.Length > 2 && !StopWords.Contains(t)).Select(Stem);
 
-    // shortcut: a three-suffix stemmer, enough for a six-document corpus; the section 11 pipeline brings a real analyser.
+    // shortcut: a three-suffix stemmer, enough for a six-document corpus; swap for a real analyser when the corpus grows.
     private static string Stem(string token) => token switch
     {
         _ when token.EndsWith("ing", StringComparison.Ordinal) && token.Length > 5 => token[..^3],
@@ -87,14 +78,15 @@ public sealed partial class KeywordRetriever : IRetriever
         _ => token,
     };
 
-    private sealed record Chunk(string Slug, string Text, Dictionary<string, int> Terms, int Length);
-
-    [GeneratedRegex("^## ", RegexOptions.Multiline)]
-    private static partial Regex Section();
+    private sealed record Chunk(Source Source, Dictionary<string, int> Terms, int Length)
+    {
+        public static Chunk Of(string slug, string text)
+        {
+            var terms = Tokenise(text).GroupBy(t => t, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.Count(), StringComparer.OrdinalIgnoreCase);
+            return new(new Source($"corpus: {slug}", text), terms, terms.Values.Sum());
+        }
+    }
 
     [GeneratedRegex("[a-z][a-z0-9'-]*")]
     private static partial Regex Token();
-
-    [GeneratedRegex("\\s+")]
-    private static partial Regex Whitespace();
 }

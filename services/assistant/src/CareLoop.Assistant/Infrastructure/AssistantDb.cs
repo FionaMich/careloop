@@ -35,6 +35,7 @@ public sealed class AssistantDb(DbContextOptions<AssistantDb> options) : CareLoo
             e.Property(a => a.Provider).HasMaxLength(20);
             e.Property(a => a.Region).HasMaxLength(10);
             e.Property(a => a.Sources).HasColumnType("jsonb");
+            e.Property(a => a.RetrievalStages).HasColumnType("jsonb");
             e.HasIndex(a => new { a.PatientId, a.OccurredAt });
         });
     }

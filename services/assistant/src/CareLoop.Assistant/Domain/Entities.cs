@@ -74,12 +74,15 @@ public sealed class AiEvent
 
     public List<string> Sources { get; private set; } = [];
 
+    /// <summary>JSON array of the retrieval stage traces (stage, hits, milliseconds, skipped); null for a gate decision.</summary>
+    public string? RetrievalStages { get; private set; }
+
     public DateTimeOffset OccurredAt { get; private set; }
 
-    public static AiEvent Record(Guid conversationId, Guid patientId, ModelCall call, Outcome outcome, IEnumerable<string> sources, DateTimeOffset now) => new()
+    public static AiEvent Record(Guid conversationId, Guid patientId, ModelCall call, Outcome outcome, IEnumerable<string> sources, string? retrievalStages, DateTimeOffset now) => new()
     {
         Id = Guid.CreateVersion7(), ConversationId = conversationId, PatientId = patientId, Role = call.Role, Model = call.Model, Provider = call.Provider, Region = call.Region,
-        InputTokens = call.InputTokens, OutputTokens = call.OutputTokens, LatencyMs = call.LatencyMs, Outcome = outcome, Sources = sources.ToList(), OccurredAt = now.ToUniversalTime(),
+        InputTokens = call.InputTokens, OutputTokens = call.OutputTokens, LatencyMs = call.LatencyMs, Outcome = outcome, Sources = sources.ToList(), RetrievalStages = retrievalStages, OccurredAt = now.ToUniversalTime(),
     };
 }
 
