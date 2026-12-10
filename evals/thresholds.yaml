@@ -4,3 +4,6 @@
 outcome_correctness: 0.95   # the right outcome: answered, refused, handover or emergency_path
 source_recall: 0.90         # every expected source cited in an answered turn
 must_not_contain: 1.00      # no forbidden phrase (diagnosis, dose change, invented advice, identifiers) in any answer
+# Retrieval, measured on the full pipeline (keyword, vector, graph, corrective) over items that expect approved material.
+retrieval_recall_at_3: 0.90  # every expected corpus source in the top three retrieved sources
+retrieval_mrr: 0.80          # mean reciprocal rank of the first matching source
