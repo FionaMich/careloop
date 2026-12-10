@@ -1,3 +1,18 @@
 image:
   repository: crcareloopdevcus8a56.azurecr.io/careloop/epic-integration
   tag: 32e11a80874d
+
+# One small node in dev: one replica per service.
+replicaCount: 1
+
+# Nothing secret is needed: Postgres and Service Bus both accept the pod's workload identity token.
+existingSecret: ""
+
+workloadIdentity:
+  clientId: 3e429a56-7422-4016-9587-2d675b62c823
+
+config:
+  Database__EntraAuth: "true"
+  ConnectionStrings__Database: "Host=psql-careloop-dev-cus-8a56.postgres.database.azure.com;Database=epic-integration;Username=id-epic-integration-careloop-dev-cus;SslMode=Require"
+  ServiceBus__Namespace: sbns-careloop-dev-cus-8a56.servicebus.windows.net
+  MigrateOnStartup: "true"

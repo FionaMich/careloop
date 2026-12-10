@@ -1,0 +1,56 @@
+image:
+  # Both are overridden by the deploy workflow in values-dev.yaml with the CareLoop registry and the signed tag.
+  repository: careloop/gateway
+  tag: ""
+  pullPolicy: IfNotPresent
+
+replicaCount: 2
+
+service:
+  port: 80
+
+# Cluster policy refuses a container without limits or with more than 1 CPU or 1Gi.
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
+
+# Non-secret settings, rendered into the ConfigMap. The route table lives in the image's appsettings.json;
+# only the destinations change per environment (in-cluster Services listen on port 80).
+# Gateway__Auth__Authority and __Audience switch Entra token checks on; nothing here is a secret.
+config:
+  ASPNETCORE_ENVIRONMENT: Production
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector.observability:4317
+  Gateway__RateLimit__PerMinute: "100"
+  ReverseProxy__Clusters__care-record__Destinations__primary__Address: http://care-record
+  ReverseProxy__Clusters__readings__Destinations__primary__Address: http://readings
+  ReverseProxy__Clusters__care-coordination__Destinations__primary__Address: http://care-coordination
+  ReverseProxy__Clusters__epic-integration__Destinations__primary__Address: http://epic-integration
+  ReverseProxy__Clusters__assistant__Destinations__primary__Address: http://assistant
+
+existingSecret: ""
+
+# The one public entry point. host is set per environment; tlsSecret names a cert-manager certificate when one exists.
+ingress:
+  enabled: true
+  className: nginx
+  host: ""
+  tlsSecret: ""
+  annotations: {}
+
+rollout:
+  enabled: true
+  steps:
+    - setWeight: 20
+    - pause: { duration: 2m }
+    - setWeight: 50
+    - pause: { duration: 2m }
+
+podDisruptionBudget:
+  minAvailable: 1
+
+keda:
+  enabled: false

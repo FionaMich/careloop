@@ -1,8 +1,6 @@
 using CareLoop.Platform;
 using CareLoop.Readings.Api;
 using CareLoop.Readings.Infrastructure;
-using Wolverine;
-using Wolverine.RabbitMQ;
 
 if (await HealthProbe.RunIfRequestedAsync(args) is { } probeExitCode)
 {
@@ -10,16 +8,15 @@ if (await HealthProbe.RunIfRequestedAsync(args) is { } probeExitCode)
 }
 
 var builder = WebApplication.CreateBuilder(args);
-builder.AddCareLoopService<ReadingsDb>(new CareLoopServiceOptions { ServiceName = "readings" });
+// Enrolments come from care-record; the inbox is a queue locally and a subscription on that topic in the cloud.
+builder.AddCareLoopService<ReadingsDb>(new CareLoopServiceOptions
+{
+    ServiceName = "readings",
+    Inbox = new Inbox(Subscriptions.CareRecordQueue, Subscriptions.CareRecordExchange),
+});
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<ReadingCommands>();
 builder.Services.AddScoped<Seeder>();
-builder.Services.ConfigureWolverine(opts =>
-{
-    // Enrolments come from care-record. Sequential keeps one patient's events in order on this replica.
-    opts.ConfigureRabbitMq().BindExchange(Subscriptions.CareRecordExchange).ToQueue(Subscriptions.CareRecordQueue);
-    opts.ListenToRabbitQueue(Subscriptions.CareRecordQueue).Sequential();
-});
 
 var app = builder.Build();
 app.MapCareLoopDefaults().MapReadingsApi();

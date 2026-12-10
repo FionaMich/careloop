@@ -26,7 +26,7 @@ config:
   ANTHROPIC_INFERENCE_GEO: us
   Assistant__GatewayBaseUrl: http://gateway.careloop:80
 
-# Secret with ConnectionStrings__Database, RabbitMq__Uri and Anthropic__ApiKey, synced from Key Vault by the CSI driver.
+# Secret for Anthropic__ApiKey (Key Vault through the CSI driver, when wired). Postgres and Service Bus take the workload identity token instead.
 existingSecret: assistant-secrets
 
 # Client id from `terraform output service_identity_client_ids`; the identity is trusted only by this service account.

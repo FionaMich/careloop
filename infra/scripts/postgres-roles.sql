@@ -18,8 +18,10 @@ GRANT CONNECT, TEMPORARY ON DATABASE :"svc" TO :"ident";
 
 \connect :"svc"
 
--- The service owns its schema so its migrations can run, and has no rights outside it.
+-- The service owns its own database (as the migrator does in Compose), so EF Core migrations and Wolverine's
+-- own schema can be created by the same login. It has no rights on any other database on the server.
 -- Row-level security and finer roles are added by the service migrations.
-CREATE SCHEMA IF NOT EXISTS app AUTHORIZATION :"ident";
+ALTER DATABASE :"svc" OWNER TO :"ident";
+ALTER SCHEMA public OWNER TO :"ident";
 REVOKE ALL ON SCHEMA public FROM PUBLIC;
-ALTER ROLE :"ident" SET search_path = app;
+CREATE SCHEMA IF NOT EXISTS wolverine AUTHORIZATION :"ident";

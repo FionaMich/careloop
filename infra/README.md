@@ -34,7 +34,7 @@ Set `hub_vnet_id` to the landing zone hub. The spoke side of the peering is crea
 
 ## Postgres post-step (not Terraform)
 
-Terraform creates the server and one empty database per service through the Azure management API, which works from a GitHub runner. It does not create database logins. That needs a SQL connection, and the server has no public endpoint, so a runner outside the VNet cannot reach it. Do this once per service, as the Entra administrator:
+Terraform creates the server and one empty database per service through the Azure management API, which works from a GitHub runner. It does not create database logins. That needs a SQL connection, and the server has no public endpoint, so a runner outside the VNet cannot reach it. `infra/scripts/postgres-roles.sh <postgres fqdn> <identity suffix>` does it from a short-lived pod in the cluster with the signed-in administrator's token (needs `kubectl` access). By hand, once per service, as the Entra administrator:
 
 1. Get a token: `export PGPASSWORD=$(az account get-access-token --resource-type oss-rdbms --query accessToken -o tsv)`.
 2. Reach the private endpoint from inside the VNet, for example from a temporary pod: `az aks command invoke -g rg-careloop-dev-cus -n aks-careloop-dev-cus --command "kubectl run psql --rm -i --restart=Never --image=postgres:16 --env PGPASSWORD=... -- psql ..."`, or from a short-lived jump VM in the spoke.

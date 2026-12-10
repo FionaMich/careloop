@@ -13,6 +13,8 @@
     <PackageReference Include="WolverineFx.EntityFrameworkCore" />
     <PackageReference Include="WolverineFx.Postgresql" />
     <PackageReference Include="WolverineFx.RabbitMQ" />
+    <PackageReference Include="WolverineFx.AzureServiceBus" />
+    <PackageReference Include="Azure.Identity" />
     <!-- Wolverine 6 compiles handler pipelines at runtime only when this package is present. -->
     <PackageReference Include="WolverineFx.RuntimeCompilation" />
     <PackageReference Include="OpenTelemetry.Extensions.Hosting" />

@@ -1,3 +1,18 @@
 image:
   repository: crcareloopdevcus8a56.azurecr.io/careloop/assistant
   tag: 32e11a80874d
+
+# One small node in dev: one replica per service.
+replicaCount: 1
+
+# Nothing secret is needed: Postgres and Service Bus both accept the pod's workload identity token.
+existingSecret: ""
+
+workloadIdentity:
+  clientId: 33dc0343-a18d-43a3-81f0-9e17491ae2e7
+
+config:
+  Database__EntraAuth: "true"
+  ConnectionStrings__Database: "Host=psql-careloop-dev-cus-8a56.postgres.database.azure.com;Database=assistant;Username=id-assistant-careloop-dev-cus;SslMode=Require"
+  ServiceBus__Namespace: sbns-careloop-dev-cus-8a56.servicebus.windows.net
+  MigrateOnStartup: "true"
