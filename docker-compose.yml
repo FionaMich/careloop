@@ -74,6 +74,8 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+      # First start runs initdb and creates every service database, which takes minutes on a slow disk.
+      start_period: 300s
 
   rabbitmq:
     image: rabbitmq:4-management
@@ -85,6 +87,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
+      start_period: 180s
 
   otel-collector:
     image: otel/opentelemetry-collector-contrib:0.115.1

@@ -367,6 +367,23 @@ Principles applied: identity from the session, never from the model; refuse by r
 
 </details>
 
+<details>
+<summary><strong>12. The whole stack on one laptop</strong>: <code>make up</code>, <code>make seed</code>, one reading through five services</summary>
+
+Issue #13 was the first time every service ran together from Compose: PostgreSQL, RabbitMQ, the OpenTelemetry collector, the YARP gateway and the five .NET services, nine containers behind one port. The first start on this laptop's slow disk took longer than the health checks allowed, so Postgres and RabbitMQ now have a `start_period` that covers `initdb`; the same images start in seconds on a normal disk.
+
+![docker compose ps: nine containers, every service healthy, each service on its own port behind the gateway on 8080](.github/readme/12-compose-e2e/01-compose-ps.jpg)
+
+The journey below is one synthetic persona, Daniel (hypertension, medium tier), and one home blood pressure reading sent through the gateway. The `readings` service stores it, matches the programme threshold and raises an alert; `AlertRaised.v1` leaves through the outbox and over RabbitMQ; `care-coordination` opens a high-priority case on the worklist with the alert as its reason; the `assistant` answers the patient's question from that live reading, the case state and two corpus sections, with every sentence cited; a warfarin question is handed over by the gate before any model runs; and `ai_events` shows the two model calls (answer and verify) on `claude-opus-5-5` in the US region with their tokens and latency, and the gate decision with no model at all.
+
+![Terminal transcript: a 178 over 108 reading returns 201 with an alert id, the alerts list shows it Raised at tier Medium, the care-coordination worklist shows an open High priority case with an AlertRaised reason, the assistant answers with four citations, the warfarin question returns a Handover, and the ai_events table lists the Answer, Verify and Gate rows](.github/readme/12-compose-e2e/02-journey.jpg)
+
+Two things broke on the way and both were environment, not code: a Postgres volume created before the service list grew held only the first service's database and logins, so the four newer services failed authentication (the init script runs once, on an empty volume; `make down` removes the volume); and `.dockerignore` excluded every Markdown file, which silently dropped the assistant's corpus from the image and turned the first question into a 500. The corpus is now the one Markdown exception.
+
+Principles applied: integrate early and run the real thing; health checks describe reality, not hope; an ignored file is a build input too.
+
+</details>
+
 ## Branches and releases
 
 `main` is protected: pull requests only, required checks, one approving review. One branch and one pull request per ticket, named `<issue>-<slug>`, with test results and screenshots in the description. Each phase ends with a tag and a `demo-YYYY-MM-DD` release carrying the demo video.
