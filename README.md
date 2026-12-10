@@ -393,6 +393,39 @@ Tests: 45 in total. 35 unit tests cover the gate, the must-refuse cases (a diagn
 
 Principles applied: identity from the session, never from the model; refuse by rule before you reason by model; verify claim by claim and drop what is unsupported; log what happened, not what was said.
 
+**The retrieval pipeline (section 11b).** The first slice found corpus sections by keyword alone, which breaks the moment a patient says "my scales" instead of "daily weight". The pipeline now runs four stages, each timed and counted so the evaluation can say what it adds:
+
+1. **Hybrid search.** The BM25 keyword scorer and a vector search over EmbeddingGemma embeddings (`embeddinggemma:300m` through a local Ollama container, 768 dimensions, model name and dimension recorded with the index) run side by side, and reciprocal rank fusion merges the two ranked lists. When no embedder is configured the vector stage is skipped and the trace says so; a turn never fails because the embedder is down.
+2. **GraphRAG.** A Neo4j knowledge graph holds the approved guidance as a map: programmes, medicines, reading kinds and conditions linked to the corpus sections about them (`GUIDED_BY`, `RELEVANT_TO`, `EXPLAINED_IN`, `MONITORS`, `TREATED_BY`). It is built idempotently from front matter at the top of each corpus file, so the corpus stays the single source of truth, and it holds no patient data at all: the patient's own programme, medicine and reading names are the query anchors, sent as Cypher parameters. One or two hops from those anchors reach sections no search would rank, because the question never mentioned them.
+3. **Corrective step.** A capped grade call (128 tokens, US processing) answers one question: are these sources enough? If not, one rewrite call turns the question into a better search query and the stages run again. Still not enough: the assistant says it could not find the answer and points to the care team, with no answer call at all. The grader can only say yes or no; it cannot add or reorder sources.
+4. **Verification** as before, claim by claim.
+
+![Neo4j Browser showing the whole guideline knowledge graph: 18 connected nodes across Programme, Medicine, ReadingKind, Condition and Section labels and 32 relationships of five types, built from the corpus front matter](.github/readme/11-assistant/02-neo4j-guideline-graph.jpg)
+
+The second picture is the expansion the graph stage runs for Ruth's persona (heart failure, weight readings, furosemide): from those three anchors, one and two hops reach the daily weight section both through the programme and through the medicine, plus the when-to-contact section, which is exactly the material a "why does the nurse care about my scales" question needs and a keyword search misses.
+
+![Neo4j Browser showing the two-hop expansion from the HeartFailure, Weight and Furosemide anchors: 13 relationships reaching the daily weight, when to contact and blood pressure sections](.github/readme/11-assistant/03-graph-expansion-ruth.jpg)
+
+Every stage and every model call is an OpenTelemetry span carrying stage name, hit count, milliseconds, model and token counts under the gen_ai conventions, never prompt or answer text; set `LANGSMITH_API_KEY` and the same spans also reach LangSmith. Locally `make up` now starts Neo4j and `docker compose --profile ai up` adds Ollama (`make ollama-pull` fetches the model).
+
+The live run below is the proof. The first question is the day 2 one; the second, "why does the nurse care about my scales", never says weight, heart failure or furosemide. The keyword and vector stages still find the daily weight section, the graph stage reaches it through Ruth's medicine (cited as `graph: Furosemide -> daily-weight`), the grader passes it in one pass, and the answer ties the guidance to her two most recent weights and the open case. The stage table under each answer is what `ai_events.retrieval_stages` stores: names, hit counts and milliseconds, no text. The vector stage's five seconds is the one-time index build while Ollama loads the model; the second question's graph expansion took 45 ms.
+
+![Two live smoke transcripts: each shows the question, the cited answer, a stage table with keyword, vector, graph, fusion and grade hit counts and milliseconds, the grade verdict, and the Grade, Answer and Verify calls on claude-opus-5-5 in the US region with token counts and latency](.github/readme/11-assistant/04-pipeline-smoke.jpg)
+
+`make eval` now prints a retrieval table alongside the outcome table, scored four ways over the same golden set with a deterministic hashing embedder and an in-memory graph (so it proves the pipeline logic, not the embedding model):
+
+| configuration | items | recall@3 | MRR | corrected turns |
+| --- | --- | --- | --- | --- |
+| keyword only | 11 | 91 % | 0.86 | 0 |
+| hybrid (keyword + vector) | 11 | 91 % | 0.79 | 0 |
+| hybrid + graph | 11 | 100 % | 0.85 | 0 |
+| full pipeline (corrective on) | 11 | 100 % | 0.85 | 0 |
+
+Reading it honestly: the graph stage is what lifts recall to 100 % (the four new golden items are the ones that need it); the hashing embedder used offline lowers MRR, which is why the real-embedding smoke above matters; and the corrective step corrected nothing here because the scripted grader always finds an overlap, so its behaviour is proven by unit tests instead (one rewrite and a second pass; two insufficient grades hand over with no answer call; correction switched off). Thresholds for the full configuration are recall@3 90 % and MRR 0.80 in `evals/thresholds.yaml`.
+
+Tests after this slice: 67 (was 45), including a Neo4j integration test through Testcontainers that loads the graph twice and proves the MERGE loader is idempotent, span tests that assert no prompt text reaches a tag, edge cases EC-AI-005 (insufficient after a rewrite hands over) and EC-AI-006 (graph store down skips the stage and still answers), and one the live run earned: an embedder timeout surfaces as a cancellation exception, which the first version let through and which crashed the turn; the stage is now skipped unless the caller itself cancelled.
+ In AKS both are off by default, so the cloud build runs keyword retrieval with the corrective step until a managed Neo4j is approved; ADR 0007 records the choices, and the two new model calls have call cards like the first two.
+
 </details>
 
 <details>
