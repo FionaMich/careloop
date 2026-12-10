@@ -6,6 +6,7 @@ using Anthropic;
 using Anthropic.Exceptions;
 using Anthropic.Models.Messages;
 using CareLoop.Assistant.Domain;
+using CareLoop.Assistant.Infrastructure;
 using Source = CareLoop.Assistant.Domain.Source;
 
 namespace CareLoop.Assistant.Models;
@@ -158,6 +159,7 @@ public sealed partial class AnthropicModelGateway(AnthropicClient client, ModelO
     private async Task<(string Text, ModelCall Call)> SendAsync(MessageCreateParams parameters, CallRole role, CancellationToken cancellationToken)
     {
         var watch = Stopwatch.StartNew();
+        var span = AssistantTelemetry.StartModelCall(role, Provider, parameters.Model.Raw());
         Anthropic.Models.Messages.Message response;
         try
         {
@@ -166,15 +168,18 @@ public sealed partial class AnthropicModelGateway(AnthropicClient client, ModelO
         catch (AnthropicException e)
         {
             // The exception type names the failure (rate limit, 5xx, auth); the message is not logged, so the prompt never is.
+            AssistantTelemetry.EndModelCall(span, null, e.GetType().Name);
             throw new ModelUnavailableException($"Anthropic request failed: {e.GetType().Name}", e);
         }
         catch (HttpRequestException e)
         {
+            AssistantTelemetry.EndModelCall(span, null, "unreachable");
             throw new ModelUnavailableException("Anthropic unreachable.", e);
         }
 
         var text = string.Concat(response.Content.Select(b => b.TryPickText(out var t) ? t.Text : ""));
         var call = new ModelCall(role, response.Model.Raw(), Provider, options.InferenceGeo, (int)response.Usage.InputTokens, (int)response.Usage.OutputTokens, (int)watch.ElapsedMilliseconds);
+        AssistantTelemetry.EndModelCall(span, call, "ok");
         return (text, call);
     }
 

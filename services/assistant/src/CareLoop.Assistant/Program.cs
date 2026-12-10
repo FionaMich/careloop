@@ -5,6 +5,9 @@ using CareLoop.Assistant.Infrastructure;
 using CareLoop.Assistant.Models;
 using CareLoop.Assistant.Retrieval;
 using CareLoop.Platform;
+using OpenTelemetry;
+using OpenTelemetry.Exporter;
+using OpenTelemetry.Trace;
 
 if (await HealthProbe.RunIfRequestedAsync(args) is { } probeExitCode)
 {
@@ -82,6 +85,20 @@ public static class AssistantServices
 
         services.AddSingleton(config.GetSection("Assistant:Corrective").Get<CorrectiveOptions>() ?? new CorrectiveOptions());
         services.AddSingleton<IRetriever, RetrievalPipeline>();
+
+        services.ConfigureOpenTelemetryTracerProvider(tracing => tracing.AddSource(AssistantTelemetry.SourceName));
+        // LangSmith receives the same spans over OTLP; only synthetic data is traced and no span carries text. The key is a header, never logged.
+        if (config["LANGSMITH_API_KEY"] is { Length: > 0 } langSmithKey)
+        {
+            var endpoint = (config["LANGSMITH_ENDPOINT"] ?? "https://api.smith.langchain.com").TrimEnd('/');
+            var project = config["LANGSMITH_PROJECT"] ?? "careloop-assistant";
+            services.ConfigureOpenTelemetryTracerProvider(tracing => tracing.AddOtlpExporter("langsmith", exporter =>
+            {
+                exporter.Endpoint = new Uri($"{endpoint}/otel/v1/traces");
+                exporter.Protocol = OtlpExportProtocol.HttpProtobuf;
+                exporter.Headers = $"x-api-key={langSmithKey},Langsmith-Project={project}";
+            }));
+        }
         services.AddSingleton<AnswerEngine>();
         services.AddHttpClient<IPatientContextSource, UpstreamPatientContextSource>(http =>
         {
