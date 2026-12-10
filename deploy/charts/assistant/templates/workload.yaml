@@ -46,6 +46,7 @@ spec:
             {{- with .Values.existingSecret }}
             - secretRef:
                 name: {{ . }}
+                optional: true # the CSI driver creates it on first mount; the app reports a missing key itself
             {{- end }}
           securityContext:
             privileged: false
@@ -68,6 +69,19 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+            {{- if .Values.keyVault.enabled }}
+            - name: key-vault
+              mountPath: /mnt/key-vault
+              readOnly: true
+            {{- end }}
       volumes:
         - name: tmp
           emptyDir: {}
+        {{- if .Values.keyVault.enabled }}
+        - name: key-vault
+          csi:
+            driver: secrets-store.csi.k8s.io
+            readOnly: true
+            volumeAttributes:
+              secretProviderClass: {{ .Chart.Name }}
+        {{- end }}
