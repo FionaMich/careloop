@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<manifest>
+  <control namespace="CareLoop" constructor="Worklist" version="0.1.0" display-name-key="CareLoop worklist" description-key="Risk-sorted case list in the CareLoop visual language: priority rail, reason behind every flag, ids not names." control-type="virtual">
+    <external-service-usage enabled="false"></external-service-usage>
+    <data-set name="cases" display-name-key="Cases">
+    </data-set>
+    <resources>
+      <code path="index.ts" order="1"/>
+      <platform-library name="React" version="16.14.0" />
+      <css path="css/tokens.css" order="1" />
+      <css path="css/worklist.css" order="2" />
+    </resources>
+  </control>
+</manifest>
