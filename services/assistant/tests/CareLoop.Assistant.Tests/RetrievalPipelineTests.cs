@@ -1,0 +1,92 @@
+using CareLoop.Assistant.Domain;
+using CareLoop.Assistant.Retrieval;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace CareLoop.Assistant.Tests;
+
+public sealed class RetrievalPipelineTests
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private static RetrievalPipeline Pipeline(params ISearchStage[] stages) => new(stages, NullLogger<RetrievalPipeline>.Instance);
+
+    [Fact]
+    public void Fusion_ranks_a_source_found_by_two_stages_above_one_found_first_by_a_single_stage()
+    {
+        var onlyKeyword = new Source("corpus: a", "a");
+        var both = new Source("corpus: b", "b");
+        var keyword = new[] { new Hit(onlyKeyword, Stages.Keyword, 2), new Hit(both, Stages.Keyword, 1) };
+        var vector = new[] { new Hit(both, Stages.Vector, 0.9), new Hit(new Source("corpus: c", "c"), Stages.Vector, 0.5) };
+
+        var fused = RetrievalPipeline.Fuse([keyword, vector], 3);
+
+        Assert.Equal([both, onlyKeyword, new Source("corpus: c", "c")], fused);
+    }
+
+    [Fact]
+    public async Task The_vector_stage_ranks_the_chunk_about_weighing_first_for_a_weighing_question()
+    {
+        var stage = new VectorStage(new HashingEmbedder(), Corpus.Retriever.Chunks);
+
+        var hits = await stage.SearchAsync("weigh yourself every morning before breakfast on the same scale", PatientContext.Empty, 3, Ct);
+
+        Assert.Equal("corpus: daily-weight", hits[0].Source.Tag);
+        Assert.StartsWith("How to weigh yourself each day", hits[0].Source.Text);
+        Assert.Equal(new IndexMetadata("hashing-fake", 64, Corpus.Retriever.ChunkCount), stage.Index);
+    }
+
+    [Fact]
+    public async Task The_corpus_is_embedded_once_and_the_question_once_per_search()
+    {
+        var embedder = new HashingEmbedder();
+        var stage = new VectorStage(embedder, Corpus.Retriever.Chunks);
+
+        await stage.SearchAsync("blood pressure", PatientContext.Empty, 3, Ct);
+        await stage.SearchAsync("low glucose", PatientContext.Empty, 3, Ct);
+
+        Assert.Equal(3, embedder.Calls);
+    }
+
+    [Fact]
+    public void Front_matter_is_parsed_into_lists_and_left_out_of_the_chunks()
+    {
+        var document = CorpusDocument.Parse("daily-weight", "---\nprogrammes: HeartFailure\nmedicines: Furosemide, Spironolactone\nreadings: Weight\nconditions: Heart failure\n---\n# Daily weight\n\nIntro.\n\n## Why it matters\n\nFluid is heavy.\n");
+
+        Assert.Equal(["HeartFailure"], document.Programmes);
+        Assert.Equal(["Furosemide", "Spironolactone"], document.Medicines);
+        Assert.Equal(["Weight"], document.Readings);
+        Assert.Equal(["Heart failure"], document.Conditions);
+        Assert.Equal("Daily weight", document.Title);
+        Assert.Equal(["Why it matters Fluid is heavy."], document.Sections);
+        Assert.DoesNotContain("programmes", new KeywordRetriever([document]).Chunks[0].Text);
+    }
+
+    [Fact]
+    public async Task Without_an_embedder_or_a_graph_the_pipeline_answers_from_keywords_and_reports_the_other_stages_skipped()
+    {
+        var retrieval = await Pipeline(Corpus.Retriever).RetrieveAsync("how do I weigh myself in the morning", Corpus.Ruth, 3, Ct);
+
+        Assert.Equal("corpus: daily-weight", retrieval.Sources[0].Tag);
+        Assert.True(retrieval.Sufficient);
+        Assert.Equal(
+            [(Stages.Keyword, false), (Stages.Vector, true), (Stages.Graph, true), (Stages.Fusion, false)],
+            retrieval.Stages.Select(s => (s.Stage, s.Skipped)));
+        Assert.Equal(retrieval.Sources.Count, retrieval.Stages.Single(s => s.Stage == Stages.Keyword).Hits);
+    }
+
+    [Fact]
+    public async Task A_stage_that_throws_is_skipped_and_the_others_still_answer()
+    {
+        var retrieval = await Pipeline(Corpus.Retriever, new ThrowingStage(Stages.Vector)).RetrieveAsync("how do I weigh myself", Corpus.Ruth, 3, Ct);
+
+        Assert.NotEmpty(retrieval.Sources);
+        Assert.True(retrieval.Stages.Single(s => s.Stage == Stages.Vector).Skipped);
+    }
+
+    private sealed class ThrowingStage(string name) : ISearchStage
+    {
+        public string Name => name;
+
+        public Task<IReadOnlyList<Hit>> SearchAsync(string question, PatientContext patient, int limit, CancellationToken ct) => throw new HttpRequestException("down");
+    }
+}
