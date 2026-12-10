@@ -4,7 +4,7 @@ SHELL := /bin/bash
 DOTNET ?= $(shell command -v dotnet 2>/dev/null || echo $(HOME)/.dotnet/dotnet)
 COMPOSE := docker compose
 
-.PHONY: help power-schema power-sync power-pcf new-service test-template up down seed test test-edge test-e2e test-contract eval chaos load load-aks cluster-up screenshots chain chain-bench deploy destroy test-all build mobile test-mobile
+.PHONY: help power-schema power-sync power-export power-pcf new-service test-template up down seed test test-edge test-e2e test-contract eval chaos load load-aks cluster-up screenshots chain chain-bench deploy destroy test-all build mobile test-mobile
 
 help: ## List commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -89,6 +89,11 @@ power-schema: ## Create or update the Dataverse tables, views and forms for the 
 
 power-sync: ## Push the live worklist (ids and codes only) from the gateway into Dataverse, then the bulk synthetic cases and referrals
 	AZURE_CONFIG_DIR=$${AZURE_CONFIG_DIR:-$(HOME)/.azure-careloop-pp} python3 power-platform/scripts/sync_worklist.py $${GATEWAY_URL:-http://localhost:8080} && AZURE_CONFIG_DIR=$${AZURE_CONFIG_DIR:-$(HOME)/.azure-careloop-pp} python3 power-platform/scripts/seed_referrals.py && AZURE_CONFIG_DIR=$${AZURE_CONFIG_DIR:-$(HOME)/.azure-careloop-pp} python3 power-platform/scripts/seed_bulk.py
+
+power-export: ## Export the CareLoopStaff solution from Dataverse and unpack it as source under power-platform/solutions/
+	$(HOME)/.dotnet/tools/pac solution export --name CareLoopStaff --path /tmp/CareLoopStaff.zip --managed false --overwrite
+	$(HOME)/.dotnet/tools/pac solution unpack --zipfile /tmp/CareLoopStaff.zip --folder power-platform/solutions/CareLoopStaff --packagetype Unmanaged --allowDelete
+	rm -f /tmp/CareLoopStaff.zip
 
 power-pcf: ## Build, test and push the worklist code component to the current pac environment
 	cd power-platform/pcf/worklist && npm test && npm run build && pac pcf push --publisher-prefix cl

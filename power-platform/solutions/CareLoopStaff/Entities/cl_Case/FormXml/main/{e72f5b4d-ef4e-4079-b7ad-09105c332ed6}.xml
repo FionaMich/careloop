@@ -1,0 +1,214 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<forms xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <systemform>
+    <formid>{e72f5b4d-ef4e-4079-b7ad-09105c332ed6}</formid>
+    <IntroducedVersion>1.0.0.0</IntroducedVersion>
+    <FormPresentation>1</FormPresentation>
+    <FormActivationState>1</FormActivationState>
+    <form>
+      <tabs>
+        <tab verticallayout="true" id="{c31926b4-dea0-4d9b-ac4b-a12c55f22037}" IsUserDefined="1">
+          <labels>
+            <label description="Summary" languagecode="1033" />
+          </labels>
+          <columns>
+            <column width="50%">
+              <sections>
+                <section showlabel="true" showbar="false" IsUserDefined="1" id="{6e584e3c-91d1-41fc-9c6a-f66cda38f1fa}" columns="11">
+                  <labels>
+                    <label description="Details (ids and codes only; the chart holds names)" languagecode="1033" />
+                  </labels>
+                  <rows>
+                    <row>
+                      <cell id="{647aacaa-2836-4c45-8cce-cb6e99ec6b05}">
+                        <labels>
+                          <label description="Case reference" languagecode="1033" />
+                        </labels>
+                        <control id="cl_name" classid="{4273EDBD-AC1D-40d3-9FB2-095C621B552D}" datafieldname="cl_name" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{a949f2d6-a519-4434-beb6-250ad9938947}">
+                        <labels>
+                          <label description="CareLoop case id" languagecode="1033" />
+                        </labels>
+                        <control id="cl_externalid" classid="{4273EDBD-AC1D-40d3-9FB2-095C621B552D}" datafieldname="cl_externalid" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{ec0d2d12-27fa-48bf-b289-f04590a62f30}">
+                        <labels>
+                          <label description="Patient id" languagecode="1033" />
+                        </labels>
+                        <control id="cl_patientid" classid="{4273EDBD-AC1D-40d3-9FB2-095C621B552D}" datafieldname="cl_patientid" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{632ae5b8-30f8-40c7-b5d1-7c2b17a1a928}">
+                        <labels>
+                          <label description="Programme" languagecode="1033" />
+                        </labels>
+                        <control id="cl_programme" classid="{3EF39988-22BB-4f0b-BBBE-64B5A3748AEE}" datafieldname="cl_programme" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{66b32227-e8db-45f1-9a0b-1b7fbd31dd29}">
+                        <labels>
+                          <label description="Care tier" languagecode="1033" />
+                        </labels>
+                        <control id="cl_tier" classid="{3EF39988-22BB-4f0b-BBBE-64B5A3748AEE}" datafieldname="cl_tier" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{5baa1da9-f33c-473f-8e86-664235c259c2}">
+                        <labels>
+                          <label description="Priority" languagecode="1033" />
+                        </labels>
+                        <control id="cl_priority" classid="{3EF39988-22BB-4f0b-BBBE-64B5A3748AEE}" datafieldname="cl_priority" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{3b515f67-23b1-437a-9779-fb2ab2b47f51}">
+                        <labels>
+                          <label description="State" languagecode="1033" />
+                        </labels>
+                        <control id="cl_state" classid="{3EF39988-22BB-4f0b-BBBE-64B5A3748AEE}" datafieldname="cl_state" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{a68a1419-d665-4f06-a47f-79038df8a377}">
+                        <labels>
+                          <label description="Opened at" languagecode="1033" />
+                        </labels>
+                        <control id="cl_openedat" classid="{5B773807-9FB2-42db-97C3-7A91EFF8ADFF}" datafieldname="cl_openedat" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{58dd7865-69a5-48ad-9d06-0dd1f3abb871}">
+                        <labels>
+                          <label description="Closed at" languagecode="1033" />
+                        </labels>
+                        <control id="cl_closedat" classid="{5B773807-9FB2-42db-97C3-7A91EFF8ADFF}" datafieldname="cl_closedat" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{1aff3425-d9bf-4f73-83c0-b65e5cf9b1a1}">
+                        <labels>
+                          <label description="Assigned to (staff id)" languagecode="1033" />
+                        </labels>
+                        <control id="cl_assignedto" classid="{4273EDBD-AC1D-40d3-9FB2-095C621B552D}" datafieldname="cl_assignedto" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{e1299729-a283-4d7b-b146-d78149c8e9a7}">
+                        <labels>
+                          <label description="Outcome code" languagecode="1033" />
+                        </labels>
+                        <control id="cl_outcomecode" classid="{4273EDBD-AC1D-40d3-9FB2-095C621B552D}" datafieldname="cl_outcomecode" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{cbcb7692-5c02-4eab-86d2-ee83dcec89f4}">
+                        <labels>
+                          <label description="Why it is here" languagecode="1033" />
+                        </labels>
+                        <control id="cl_reasonsummary" classid="{E0DECE4B-6FC8-4a8f-A065-082708572369}" datafieldname="cl_reasonsummary" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{dfe77f40-e30b-4f47-97a3-ddfc41097cc0}">
+                        <labels>
+                          <label description="Synced from CareLoop at" languagecode="1033" />
+                        </labels>
+                        <control id="cl_syncedat" classid="{5B773807-9FB2-42db-97C3-7A91EFF8ADFF}" datafieldname="cl_syncedat" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{a0da8396-c264-41e6-99cd-f60d7e0b822d}">
+                        <labels>
+                          <label description="Owner" languagecode="1033" />
+                        </labels>
+                        <control id="ownerid" classid="{270BD3DB-D9AF-4782-9025-509E298DEC0A}" datafieldname="ownerid" />
+                      </cell>
+                    </row>
+                  </rows>
+                </section>
+              </sections>
+            </column>
+            <column width="50%">
+              <sections>
+                <section showlabel="true" showbar="false" id="{77e2884a-3592-4e6d-afe7-669760609fe8}" IsUserDefined="1" columns="1">
+                  <labels>
+                    <label description="Why this case is on the worklist" languagecode="1033" />
+                  </labels>
+                  <rows>
+                    <row>
+                      <cell id="{e75f34c7-c287-42d2-b4a9-a8ffb0b02f95}" showlabel="false" rowspan="8" auto="false">
+                        <labels>
+                          <label description="Reasons" languagecode="1033" />
+                        </labels>
+                        <control id="reasons" classid="{E7A81278-8635-4d9e-8D4D-59480B391C5B}">
+                          <parameters>
+                            <TargetEntityType>cl_casereason</TargetEntityType>
+                            <RelationshipName>cl_case_casereason</RelationshipName>
+                            <AutoExpand>Fixed</AutoExpand>
+                            <EnableQuickFind>false</EnableQuickFind>
+                            <EnableViewPicker>false</EnableViewPicker>
+                            <RecordsPerPage>10</RecordsPerPage>
+                          </parameters>
+                        </control>
+                      </cell>
+                    </row>
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                  </rows>
+                </section>
+                <section showlabel="false" showbar="false" id="{97aa1913-73bd-4c82-8fff-1723408f252c}" IsUserDefined="0" height="auto">
+                  <labels>
+                    <label description="Notes" languagecode="1033" />
+                  </labels>
+                  <rows>
+                    <row>
+                      <cell showlabel="false" rowspan="10" auto="false" id="{b2e31c4c-e0f4-4505-bfbd-bc08d6452ac5}">
+                        <labels>
+                          <label description="Timeline" languagecode="1033" />
+                        </labels>
+                        <control id="notescontrol" classid="{06375649-c143-495e-a496-c962e5b4488e}">
+                          <parameters>
+                            <DefaultTabId>NotesTab</DefaultTabId>
+                          </parameters>
+                        </control>
+                      </cell>
+                    </row>
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                  </rows>
+                </section>
+              </sections>
+            </column>
+          </columns>
+        </tab>
+      </tabs>
+    </form>
+    <IsCustomizable>1</IsCustomizable>
+    <CanBeDeleted>1</CanBeDeleted>
+    <LocalizedNames>
+      <LocalizedName description="Information" languagecode="1033" />
+    </LocalizedNames>
+    <Descriptions>
+      <Description description="A form for this entity." languagecode="1033" />
+    </Descriptions>
+  </systemform>
+</forms>

@@ -1,0 +1,135 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<forms xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <systemform>
+    <formid>{be4cd17e-ce48-4630-bbeb-939932f1f66d}</formid>
+    <IntroducedVersion>1.0.0.0</IntroducedVersion>
+    <FormPresentation>1</FormPresentation>
+    <FormActivationState>1</FormActivationState>
+    <form>
+      <tabs>
+        <tab verticallayout="true" id="{b85e9491-fd8b-49fd-a8d1-4e2215f841ad}" IsUserDefined="1">
+          <labels>
+            <label description="Summary" languagecode="1033" />
+          </labels>
+          <columns>
+            <column width="50%">
+              <sections>
+                <section showlabel="true" showbar="false" IsUserDefined="1" id="{5aa2ec7d-fea6-4a54-a7a0-69b6afa5696c}" columns="11">
+                  <labels>
+                    <label description="Details (ids and codes only; the chart holds names)" languagecode="1033" />
+                  </labels>
+                  <rows>
+                    <row>
+                      <cell id="{347e1cca-450d-4324-a3b1-19cff0336517}">
+                        <labels>
+                          <label description="Reason" languagecode="1033" />
+                        </labels>
+                        <control id="cl_name" classid="{4273EDBD-AC1D-40d3-9FB2-095C621B552D}" datafieldname="cl_name" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{66875e53-906c-44f9-9866-789a192191cf}">
+                        <labels>
+                          <label description="Case" languagecode="1033" />
+                        </labels>
+                        <control id="cl_case" classid="{270BD3DB-D9AF-4782-9025-509E298DEC0A}" datafieldname="cl_case" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{05d2679a-a9de-4f92-8286-84bfcd62ac0d}">
+                        <labels>
+                          <label description="Kind" languagecode="1033" />
+                        </labels>
+                        <control id="cl_kind" classid="{3EF39988-22BB-4f0b-BBBE-64B5A3748AEE}" datafieldname="cl_kind" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{afb47182-c83b-4e1e-a7db-338004710532}">
+                        <labels>
+                          <label description="Code" languagecode="1033" />
+                        </labels>
+                        <control id="cl_code" classid="{4273EDBD-AC1D-40d3-9FB2-095C621B552D}" datafieldname="cl_code" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{adf78599-688b-4df5-be19-9bb62bd9eda1}">
+                        <labels>
+                          <label description="Observed at" languagecode="1033" />
+                        </labels>
+                        <control id="cl_observedat" classid="{5B773807-9FB2-42db-97C3-7A91EFF8ADFF}" datafieldname="cl_observedat" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{e28aa323-f0df-4a72-87e5-de7d1ff8b1e7}">
+                        <labels>
+                          <label description="Acknowledged" languagecode="1033" />
+                        </labels>
+                        <control id="cl_acknowledged" classid="{B0C6723A-8503-4fd7-BB28-C8A06AC933C2}" datafieldname="cl_acknowledged" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{9ae81bac-711f-43ec-8d6a-da0e8b483c9c}">
+                        <labels>
+                          <label description="Alert closed" languagecode="1033" />
+                        </labels>
+                        <control id="cl_alertclosed" classid="{B0C6723A-8503-4fd7-BB28-C8A06AC933C2}" datafieldname="cl_alertclosed" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{8a30b9c0-9bfa-46ce-ac2c-f836cfb1ecc6}">
+                        <labels>
+                          <label description="Owner" languagecode="1033" />
+                        </labels>
+                        <control id="ownerid" classid="{270BD3DB-D9AF-4782-9025-509E298DEC0A}" datafieldname="ownerid" />
+                      </cell>
+                    </row>
+                  </rows>
+                </section>
+              </sections>
+            </column>
+            <column width="50%">
+              <sections>
+                <section showlabel="false" showbar="false" id="{24889906-b9c7-46c3-a154-cab116cb80b0}" IsUserDefined="0" height="auto">
+                  <labels>
+                    <label description="Notes" languagecode="1033" />
+                  </labels>
+                  <rows>
+                    <row>
+                      <cell showlabel="false" rowspan="10" auto="false" id="{fec73df6-5886-4f94-8ebf-b49fde3b41b8}">
+                        <labels>
+                          <label description="Timeline" languagecode="1033" />
+                        </labels>
+                        <control id="notescontrol" classid="{06375649-c143-495e-a496-c962e5b4488e}">
+                          <parameters>
+                            <DefaultTabId>NotesTab</DefaultTabId>
+                          </parameters>
+                        </control>
+                      </cell>
+                    </row>
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                    <row />
+                  </rows>
+                </section>
+              </sections>
+            </column>
+          </columns>
+        </tab>
+      </tabs>
+    </form>
+    <IsCustomizable>1</IsCustomizable>
+    <CanBeDeleted>1</CanBeDeleted>
+    <LocalizedNames>
+      <LocalizedName description="Information" languagecode="1033" />
+    </LocalizedNames>
+    <Descriptions>
+      <Description description="A form for this entity." languagecode="1033" />
+    </Descriptions>
+  </systemform>
+</forms>

@@ -1,0 +1,50 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<savedqueries xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <savedquery>
+    <IsCustomizable>1</IsCustomizable>
+    <CanBeDeleted>0</CanBeDeleted>
+    <isquickfindquery>0</isquickfindquery>
+    <isprivate>0</isprivate>
+    <isdefault>1</isdefault>
+    <savedqueryid>{59408ce3-3238-45a5-9dfd-7a7ff5324f64}</savedqueryid>
+    <layoutxml>
+      <grid name="resultset" jump="cl_name" select="1" icon="1" preview="1">
+        <row name="result" id="cl_referralid">
+          <cell name="cl_name" width="200" />
+          <cell name="cl_patientid" width="160" />
+          <cell name="cl_specialty" width="160" />
+          <cell name="cl_urgency" width="100" />
+          <cell name="cl_status" width="110" />
+          <cell name="cl_sentat" width="150" />
+          <cell name="cl_dueby" width="150" />
+          <cell name="cl_acceptedby" width="140" />
+        </row>
+      </grid>
+    </layoutxml>
+    <querytype>0</querytype>
+    <fetchxml>
+      <fetch version="1.0" mapping="logical">
+        <entity name="cl_referral">
+          <attribute name="cl_referralid" />
+          <attribute name="cl_name" />
+          <attribute name="cl_patientid" />
+          <attribute name="cl_specialty" />
+          <attribute name="cl_urgency" />
+          <attribute name="cl_status" />
+          <attribute name="cl_sentat" />
+          <attribute name="cl_dueby" />
+          <attribute name="cl_acceptedby" />
+          <order attribute="cl_dueby" descending="false" />
+          <filter type="and">
+            <condition attribute="statecode" operator="eq" value="0" />
+            <condition attribute="cl_status" operator="ne" value="543210003" />
+          </filter>
+        </entity>
+      </fetch>
+    </fetchxml>
+    <IntroducedVersion>1.0.0.0</IntroducedVersion>
+    <LocalizedNames>
+      <LocalizedName description="Open referrals" languagecode="1033" />
+    </LocalizedNames>
+  </savedquery>
+</savedqueries>

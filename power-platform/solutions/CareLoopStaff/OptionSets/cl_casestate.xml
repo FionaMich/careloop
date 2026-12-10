@@ -1,0 +1,27 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<optionset Name="cl_casestate" localizedName="Case state" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <OptionSetType>picklist</OptionSetType>
+  <IsGlobal>1</IsGlobal>
+  <IntroducedVersion>1.0.0.0</IntroducedVersion>
+  <IsCustomizable>1</IsCustomizable>
+  <displaynames>
+    <displayname description="Case state" languagecode="1033" />
+  </displaynames>
+  <options>
+    <option value="543210000" ExternalValue="" IsHidden="0">
+      <labels>
+        <label description="Open" languagecode="1033" />
+      </labels>
+    </option>
+    <option value="543210001" ExternalValue="" IsHidden="0">
+      <labels>
+        <label description="In progress" languagecode="1033" />
+      </labels>
+    </option>
+    <option value="543210002" ExternalValue="" IsHidden="0">
+      <labels>
+        <label description="Closed" languagecode="1033" />
+      </labels>
+    </option>
+  </options>
+</optionset>

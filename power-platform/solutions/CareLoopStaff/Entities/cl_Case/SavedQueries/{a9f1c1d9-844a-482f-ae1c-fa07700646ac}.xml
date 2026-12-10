@@ -1,0 +1,53 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<savedqueries xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <savedquery>
+    <IsCustomizable>1</IsCustomizable>
+    <CanBeDeleted>0</CanBeDeleted>
+    <isquickfindquery>0</isquickfindquery>
+    <isprivate>0</isprivate>
+    <isdefault>1</isdefault>
+    <savedqueryid>{a9f1c1d9-844a-482f-ae1c-fa07700646ac}</savedqueryid>
+    <layoutxml>
+      <grid name="resultset" jump="cl_name" select="1" icon="1" preview="1">
+        <row name="result" id="cl_caseid">
+          <cell name="cl_name" width="140" />
+          <cell name="cl_priority" width="100" />
+          <cell name="cl_patientid" width="160" />
+          <cell name="cl_programme" width="120" />
+          <cell name="cl_tier" width="90" />
+          <cell name="cl_reasonsummary" width="320" />
+          <cell name="cl_state" width="110" />
+          <cell name="cl_assignedto" width="140" />
+          <cell name="cl_openedat" width="150" />
+        </row>
+      </grid>
+    </layoutxml>
+    <querytype>0</querytype>
+    <fetchxml>
+      <fetch version="1.0" mapping="logical">
+        <entity name="cl_case">
+          <attribute name="cl_caseid" />
+          <attribute name="cl_name" />
+          <attribute name="cl_priority" />
+          <attribute name="cl_patientid" />
+          <attribute name="cl_programme" />
+          <attribute name="cl_tier" />
+          <attribute name="cl_reasonsummary" />
+          <attribute name="cl_state" />
+          <attribute name="cl_assignedto" />
+          <attribute name="cl_openedat" />
+          <order attribute="cl_priority" descending="true" />
+          <order attribute="cl_openedat" descending="false" />
+          <filter type="and">
+            <condition attribute="statecode" operator="eq" value="0" />
+            <condition attribute="cl_state" operator="ne" value="543210002" />
+          </filter>
+        </entity>
+      </fetch>
+    </fetchxml>
+    <IntroducedVersion>1.0.0.0</IntroducedVersion>
+    <LocalizedNames>
+      <LocalizedName description="Open cases, most urgent first" languagecode="1033" />
+    </LocalizedNames>
+  </savedquery>
+</savedqueries>

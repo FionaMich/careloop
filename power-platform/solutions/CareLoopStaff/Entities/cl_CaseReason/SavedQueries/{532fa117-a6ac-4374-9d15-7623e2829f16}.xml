@@ -1,0 +1,47 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<savedqueries xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <savedquery>
+    <IsCustomizable>1</IsCustomizable>
+    <CanBeDeleted>0</CanBeDeleted>
+    <isquickfindquery>0</isquickfindquery>
+    <isprivate>0</isprivate>
+    <isdefault>1</isdefault>
+    <savedqueryid>{532fa117-a6ac-4374-9d15-7623e2829f16}</savedqueryid>
+    <layoutxml>
+      <grid name="resultset" jump="cl_name" select="1" icon="1" preview="1">
+        <row name="result" id="cl_casereasonid">
+          <cell name="cl_name" width="220" />
+          <cell name="cl_case" width="160" />
+          <cell name="cl_kind" width="140" />
+          <cell name="cl_code" width="220" />
+          <cell name="cl_observedat" width="150" />
+          <cell name="cl_acknowledged" width="110" />
+          <cell name="cl_alertclosed" width="110" />
+        </row>
+      </grid>
+    </layoutxml>
+    <querytype>0</querytype>
+    <fetchxml>
+      <fetch version="1.0" mapping="logical">
+        <entity name="cl_casereason">
+          <attribute name="cl_casereasonid" />
+          <attribute name="cl_name" />
+          <attribute name="cl_case" />
+          <attribute name="cl_kind" />
+          <attribute name="cl_code" />
+          <attribute name="cl_observedat" />
+          <attribute name="cl_acknowledged" />
+          <attribute name="cl_alertclosed" />
+          <order attribute="cl_observedat" descending="true" />
+          <filter type="and">
+            <condition attribute="statecode" operator="eq" value="0" />
+          </filter>
+        </entity>
+      </fetch>
+    </fetchxml>
+    <IntroducedVersion>1.0.0.0</IntroducedVersion>
+    <LocalizedNames>
+      <LocalizedName description="Active Case reasons" languagecode="1033" />
+    </LocalizedNames>
+  </savedquery>
+</savedqueries>
