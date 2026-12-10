@@ -129,6 +129,20 @@ Services are stateless behind the gateway; state lives in each service's databas
 
 ![k6 summary: 57 requests a second, p95 11.6 s, 47% failed, with the Postgres connection-slot error and the two-second COMMIT that explain it](.github/readme/12-compose-e2e/04-k6-baseline.jpg)
 
+**Second measurement, on AKS (10 December 2026).** The same k6 script ran as a Job inside the cluster (`make load-aks`) against one readings replica, with Entra tokens for Postgres and events going out through Azure Service Bus. The database is the smallest burstable Flexible Server, Standard_B1ms.
+
+| Measure | Result |
+| --- | --- |
+| Requests completed | 42,928 at 159 a second; 1,171 arrivals dropped (2.7%) when all 300 virtual users were busy during one six-second stall |
+| p95 latency | 36 ms (median 9 ms, maximum 6.6 s) |
+| Error rate | 0.03% (14 requests) |
+| Bottleneck | Postgres again, at 60% CPU on one burstable vCPU with 39 connections; the stall is the server's write burst, not the service, whose pod stayed below 15% of its CPU limit |
+| Fix | None yet. The next step is a second readings replica behind KEDA on request rate, which only pays off together with a General Purpose database tier; both are a cost decision recorded on the deploy issue |
+
+A first run an hour earlier scored 62 requests a second with a p95 of 8 s, because a merge rebuilt every image and the canary replaced the readings pod mid-test; the deploy workflow now ignores Power Platform and app-only changes so a staff-app commit cannot roll the services.
+
+![k6 summary from the AKS Job: 159 requests a second, p95 36 ms, 0.03% failed, 1,171 dropped iterations, with the Postgres CPU at 60% during the run](.github/readme/12b-aks-deploy/05-k6-aks.jpg)
+
 ![RabbitMQ management page during the run: care-coordination.inbox at 6,596 messages ready, 17 a second arriving and 0.4 a second delivered, every dead-letter queue at zero](.github/readme/12-compose-e2e/03-rabbitmq-backlog.jpg)
 
 ## Apps
@@ -405,9 +419,19 @@ The deploy workflow (`.github/workflows/deploy.yml`) is the only path to the clo
 
 ![kubectl get pods across the cluster: Argo CD, ingress, cert-manager and the five CareLoop services listed, with the Argo CD application list showing each service application Synced](.github/readme/12b-aks-deploy/01-platform-pods.jpg)
 
-![Argo CD application detail: the care-record application Synced and Progressing, the pod in CreateContainerConfigError with the event "secret care-record-secrets not found", the point where Key Vault secrets join the charts](.github/readme/12b-aks-deploy/02-argocd-sync.jpg)
+![Argo CD application detail: the care-record application Synced and Progressing, the pod in CreateContainerConfigError with the event "secret care-record-secrets not found", the point where the charts still expected a Key Vault secret](.github/readme/12b-aks-deploy/02-argocd-sync.jpg)
 
-Three runs failed before one passed, each for a reason now fixed in code: Azure stores the Postgres Entra administrator name truncated, so Terraform wanted to replace it every run (now ignored); the tags job ran `yq` against a values file that did not exist yet on a first deploy (now created first); and a transitive `Microsoft.Bcl.Cryptography` 10.0.2 tripped the vulnerability gate in CI (now pinned to the patched release). The pods wait on one more step, the Key Vault secret provider in each chart, tracked on the deploy issue.
+Three runs failed before one passed, each for a reason now fixed in code: Azure stores the Postgres Entra administrator name truncated, so Terraform wanted to replace it every run (now ignored); the tags job ran `yq` against a values file that did not exist yet on a first deploy (now created first); and a transitive `Microsoft.Bcl.Cryptography` 10.0.2 tripped the vulnerability gate in CI (now pinned to the patched release). A fourth failed when the Azure CLI's own polling of the in-cluster Argo CD install returned an error after the install had worked; that step now retries.
+
+The pods above were waiting for a secret that nothing should ever write. Azure Database for PostgreSQL on this cluster accepts Entra sign-in only, so the platform library now asks the pod's workload identity for a token and hands it to Npgsql as a rotating password, and Wolverine talks to Azure Service Bus with the same identity (topics per service, a subscription per inbox, created by Terraform). The result is a namespace with no Secret objects at all, every service Running, and the gateway answering on the public ingress.
+
+![kubectl get pods in the careloop namespace: the five services and the gateway all Running on the same image tag; the Argo CD application list Synced; and curl against the public gateway's ready endpoint returning every service up](.github/readme/12b-aks-deploy/03-live-platform.jpg)
+
+![Terminal proof of no stored credentials: kubectl get secrets returns nothing in the careloop namespace, the service account carries its workload identity client id, the Postgres server shows Entra on and password sign-in off, and the Service Bus subscriptions are active](.github/readme/12b-aks-deploy/04-workload-identity.jpg)
+
+Two defects showed up only on the real cluster: the gateway image declared its user by name, which Kubernetes cannot prove is non-root (fixed with the numeric uid the .NET base image exports), and epic-integration refused to start without its Epic client id and SMART redirect address, which the dev values now carry. One replica per service in dev, because the canary step briefly doubles the pods and the two-node cluster has no room for more.
+
+The ingress asks cert-manager for a Let's Encrypt certificate through a ClusterIssuer synced by Argo CD, so the gateway serves TLS as soon as the certificate issues. The load test in the Scaling section ran against this cluster.
 
 Principles applied: a pipeline you can rerun is worth more than one that worked once; fail on known vulnerabilities, then fix the dependency rather than the gate.
 

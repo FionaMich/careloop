@@ -9,6 +9,8 @@ on:
     branches: [main]
     paths-ignore:
       - "deploy/**"
+      - "power-platform/**"
+      - "apps/**"
       - "**.md"
   workflow_dispatch: {}
 
