@@ -4,7 +4,7 @@ SHELL := /bin/bash
 DOTNET ?= $(shell command -v dotnet 2>/dev/null || echo $(HOME)/.dotnet/dotnet)
 COMPOSE := docker compose
 
-.PHONY: help power-schema power-sync power-export power-pcf new-service test-template up down seed test test-edge test-e2e test-contract eval chaos load load-aks cluster-up screenshots chain chain-bench deploy destroy test-all build mobile test-mobile
+.PHONY: help power-schema power-sync power-export power-pcf new-service test-template up down seed test test-edge test-e2e test-contract eval chaos load load-aks assistant-key cluster-up screenshots chain chain-bench deploy destroy test-all build mobile test-mobile
 
 help: ## List commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -50,11 +50,15 @@ chaos: ## Fault injection with Toxiproxy
 	@echo "no chaos suite yet (day 3)"; exit 0
 
 LOAD_BASE_URL ?= http://readings:8080
+KEY_VAULT ?= kv-careloop-dev-8a56
 load: ## k6 on the busiest path, readings ingest, straight at the service (the gateway limits one client to 100 requests a minute); stack must be up; results in artifacts/load/
 	mkdir -p artifacts/load
 	docker run --rm --network careloop_default -u $$(id -u) \
 	  -v $(PWD)/services/readings/load:/scripts:ro -v $(PWD)/artifacts/load:/out \
 	  -e BASE_URL=$(LOAD_BASE_URL) grafana/k6 run --summary-export /out/readings-ingest.json /scripts/ingest.js
+
+assistant-key: ## Type the Anthropic key into Key Vault (kv-careloop-dev-8a56) from inside the cluster; then set keyVault.enabled in deploy/charts/assistant/values-dev.yaml
+	infra/scripts/keyvault-secret.sh $(KEY_VAULT) anthropic-api-key
 
 load-aks: ## k6 readings ingest run inside the AKS cluster as a Job (needs KUBECONFIG); summary in artifacts/load/aks-readings-ingest.txt
 	mkdir -p artifacts/load

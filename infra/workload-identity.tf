@@ -39,3 +39,10 @@ resource "azurerm_role_assignment" "service_bus" {
   role_definition_name = each.value.role
   principal_id         = azurerm_user_assigned_identity.service[each.value.service].principal_id
 }
+
+# The human administrator may write secrets (the assistant's Anthropic key) by hand; services only read.
+resource "azurerm_role_assignment" "admin_key_vault" {
+  scope                = module.keyvault.id
+  role_definition_name = "Key Vault Secrets Officer"
+  principal_id         = var.admin_object_id
+}

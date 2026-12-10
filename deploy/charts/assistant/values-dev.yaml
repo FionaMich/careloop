@@ -3,8 +3,13 @@ image:
   tag: a68a53e03401
 # One small node in dev: one replica per service.
 replicaCount: 1
-# Nothing secret is needed: Postgres and Service Bus both accept the pod's workload identity token.
-existingSecret: ""
+# Postgres and Service Bus take the workload identity token. The Anthropic key is the one secret, read from Key
+# Vault; set keyVault.enabled to true after `make assistant-key` has written it.
+existingSecret: assistant-secrets
+keyVault:
+  enabled: false
+  name: kv-careloop-dev-8a56
+  tenantId: 2785eee8-2f68-4c95-ac0b-db52103d20e2
 workloadIdentity:
   clientId: 33dc0343-a18d-43a3-81f0-9e17491ae2e7
 config:

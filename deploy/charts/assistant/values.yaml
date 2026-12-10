@@ -29,6 +29,16 @@ config:
 # Secret for Anthropic__ApiKey (Key Vault through the CSI driver, when wired). Postgres and Service Bus take the workload identity token instead.
 existingSecret: assistant-secrets
 
+# Key Vault secrets mounted with the CSI driver and mirrored into existingSecret. Turn on once the secret exists
+# in the vault (`make assistant-key`), otherwise the pod cannot start.
+keyVault:
+  enabled: false
+  name: ""
+  tenantId: ""
+  secrets:
+    - vault: anthropic-api-key
+      env: Anthropic__ApiKey
+
 # Client id from `terraform output service_identity_client_ids`; the identity is trusted only by this service account.
 workloadIdentity:
   clientId: ""
