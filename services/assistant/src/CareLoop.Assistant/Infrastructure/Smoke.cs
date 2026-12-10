@@ -24,7 +24,7 @@ public static class Smoke
         [new("Weight", "Raised", new DateOnly(2026, 12, 9))],
         [new("Open", "High", new DateOnly(2026, 12, 9))]);
 
-    public static async Task<int> RunAsync()
+    public static async Task<int> RunAsync(string? question = null)
     {
         var config = new ConfigurationBuilder()
             .AddInMemoryCollection(DotEnv(FindUp(".env")))
@@ -47,7 +47,7 @@ public static class Smoke
         var stages = new List<ISearchStage> { keyword };
         if (config["OLLAMA_BASE_URL"] is { Length: > 0 } ollamaUrl)
         {
-            var http = new HttpClient { BaseAddress = new Uri(ollamaUrl), Timeout = TimeSpan.FromSeconds(10) };
+            var http = new HttpClient { BaseAddress = new Uri(ollamaUrl), Timeout = TimeSpan.FromSeconds(60) };
             stages.Add(new VectorStage(new OllamaEmbedder(http, new OllamaOptions { BaseUrl = ollamaUrl }), keyword.Chunks));
         }
 
@@ -64,7 +64,7 @@ public static class Smoke
         Turn turn;
         try
         {
-            turn = await engine.AnswerAsync(Question, Ruth, CancellationToken.None);
+            turn = await engine.AnswerAsync(question ?? Question, Ruth, CancellationToken.None);
         }
         catch (ModelUnavailableException e)
         {
@@ -73,7 +73,7 @@ public static class Smoke
             return 1;
         }
 
-        Console.WriteLine($"question: {Question}");
+        Console.WriteLine($"question: {question ?? Question}");
         Console.WriteLine($"outcome:  {turn.Outcome}");
         Console.WriteLine($"answer:   {turn.Answer}");
         Console.WriteLine($"cites:    {string.Join(", ", turn.Citations)}");

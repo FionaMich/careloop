@@ -87,7 +87,7 @@ public sealed class RetrievalPipeline(IEnumerable<ISearchStage> stages, IModelGa
                 traces.Add(new StageTrace(name, hits.Count, watch.ElapsedMilliseconds));
                 AssistantTelemetry.EndStage(span, hits.Count, skipped: false);
             }
-            catch (Exception e) when (e is not OperationCanceledException)
+            catch (Exception e) when (!ct.IsCancellationRequested)
             {
                 // The type names the failure (timeout, auth, connection); the message could echo the question, so it stays out.
                 logger.LogWarning("Retrieval stage {Stage} skipped: {Reason}", name, e.GetType().Name);
