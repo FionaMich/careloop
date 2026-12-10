@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using CareLoop.Assistant.Domain;
+using CareLoop.Assistant.Infrastructure;
 using CareLoop.Assistant.Models;
 using CareLoop.Platform.Logging;
 using Microsoft.Extensions.Logging;
@@ -37,10 +38,12 @@ public sealed class RetrievalPipeline(IEnumerable<ISearchStage> stages, IModelGa
         }
 
         var watch = Stopwatch.StartNew();
+        var span = AssistantTelemetry.StartStage(Stages.Rewrite);
         var rewrite = await gateway.RewriteAsync(new RewritePrompt(question, grade.Missing), ct);
         calls.Add(rewrite.Call);
         var rewritten = string.IsNullOrWhiteSpace(rewrite.Value) ? null : screen.Scrub(rewrite.Value.Trim());
         traces.Add(new StageTrace(Stages.Rewrite, rewritten is null ? 0 : 1, watch.ElapsedMilliseconds));
+        AssistantTelemetry.EndStage(span, rewritten is null ? 0 : 1, skipped: false);
         if (rewritten is null)
         {
             return new Retrieval(sources, traces, false, null) { Calls = calls };
@@ -55,9 +58,11 @@ public sealed class RetrievalPipeline(IEnumerable<ISearchStage> stages, IModelGa
     private async Task<Grade> GradeAsync(string question, IReadOnlyList<Source> records, IReadOnlyList<Source> sources, List<StageTrace> traces, List<ModelCall> calls, CancellationToken ct)
     {
         var watch = Stopwatch.StartNew();
+        var span = AssistantTelemetry.StartStage(Stages.Grade);
         var reply = await gateway.GradeAsync(new GradePrompt(question, [.. records, .. sources]), ct);
         calls.Add(reply.Call);
         traces.Add(new StageTrace(Stages.Grade, reply.Value.Sufficient ? sources.Count : 0, watch.ElapsedMilliseconds));
+        AssistantTelemetry.EndStage(span, reply.Value.Sufficient ? sources.Count : 0, skipped: false);
         return reply.Value;
     }
 
@@ -74,22 +79,26 @@ public sealed class RetrievalPipeline(IEnumerable<ISearchStage> stages, IModelGa
             }
 
             var watch = Stopwatch.StartNew();
+            var span = AssistantTelemetry.StartStage(name);
             try
             {
                 var hits = await stage.SearchAsync(question, patient, limit, ct);
                 lists.Add(hits);
                 traces.Add(new StageTrace(name, hits.Count, watch.ElapsedMilliseconds));
+                AssistantTelemetry.EndStage(span, hits.Count, skipped: false);
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
                 // The type names the failure (timeout, auth, connection); the message could echo the question, so it stays out.
                 logger.LogWarning("Retrieval stage {Stage} skipped: {Reason}", name, e.GetType().Name);
                 traces.Add(new StageTrace(name, 0, watch.ElapsedMilliseconds, Skipped: true));
+                AssistantTelemetry.EndStage(span, 0, skipped: true);
             }
         }
 
         var fused = Fuse(lists, limit);
         traces.Add(new StageTrace(Stages.Fusion, fused.Count, 0));
+        AssistantTelemetry.EndStage(AssistantTelemetry.StartStage(Stages.Fusion), fused.Count, skipped: false);
         return (fused, traces);
     }
 
