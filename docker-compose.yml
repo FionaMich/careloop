@@ -36,6 +36,11 @@ x-assistant-env: &assistant-env
   ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
   ANTHROPIC_INFERENCE_GEO: ${ANTHROPIC_INFERENCE_GEO:-us}
   Assistant__GatewayBaseUrl: http://gateway:8080
+  # The local graph password is not a secret; the vector stage needs `make ollama-pull` once, otherwise it is skipped.
+  NEO4J_URI: bolt://neo4j:7687
+  NEO4J_USER: neo4j
+  NEO4J_PASSWORD: neo4j_local
+  OLLAMA_BASE_URL: http://ollama:11434
 
 x-readings-env: &readings-env
   ASPNETCORE_ENVIRONMENT: Development
@@ -136,8 +141,33 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+      neo4j:
+        condition: service_healthy
       otel-collector:
         condition: service_started
+
+  neo4j:
+    image: neo4j:5
+    environment:
+      NEO4J_AUTH: neo4j/neo4j_local
+    ports:
+      - "7474:7474"
+      - "7687:7687"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:7474 || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 120s
+
+  # `docker compose --profile ai up` starts it; `make ollama-pull` fetches the embedding model into the volume.
+  ollama:
+    image: ollama/ollama
+    profiles: [ai]
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama-data:/root/.ollama
 
   readings:
     build:
@@ -199,3 +229,4 @@ services:
 
 volumes:
   postgres-data:
+  ollama-data:

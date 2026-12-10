@@ -1,14 +1,29 @@
-
 using CareLoop.Assistant.Domain;
 using CareLoop.Assistant.Models;
 using CareLoop.Assistant.Retrieval;
 using CareLoop.Platform.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace CareLoop.Assistant.Tests;
 
 public sealed class AnswerEngineTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    [Trait("Category", "EdgeCase")]
+    public async Task EC_AI_006_graph_store_down_skips_the_graph_stage_and_still_answers()
+    {
+        var model = new ScriptedModelGateway();
+        var graph = new InMemoryKnowledgeGraph(Corpus.Graph) { Down = true };
+        var pipeline = new RetrievalPipeline([Corpus.Retriever, new GraphStage(graph, Corpus.Graph)], NullLogger<RetrievalPipeline>.Instance);
+
+        var turn = await new AnswerEngine(model, pipeline, new ModelOptions()).AnswerAsync("why do I weigh myself every day", Corpus.Ruth, Ct);
+
+        Assert.Equal(Outcome.Answered, turn.Outcome);
+        Assert.Contains("corpus: daily-weight", turn.Citations);
+        Assert.True(turn.Retrieval!.Stages.Single(s => s.Stage == Stages.Graph).Skipped);
+    }
 
     [Fact]
     [Trait("Category", "EdgeCase")]

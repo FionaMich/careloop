@@ -63,3 +63,9 @@ keda:
   prometheus:
     serverAddress: http://prometheus-server.monitoring:80
     requestsPerSecondPerReplica: "50"
+
+# Retrieval stages that need a store. Empty means the stage is skipped; no Neo4j or Ollama is deployed by this chart.
+neo4j:
+  uri: ""
+ollama:
+  baseUrl: ""

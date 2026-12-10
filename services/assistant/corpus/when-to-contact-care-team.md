@@ -1,3 +1,9 @@
+---
+programmes: Hypertension, Diabetes, HeartFailure
+medicines:
+readings: Weight, BloodPressure, Glucose
+conditions:
+---
 # When to contact the care team
 
 Synthetic approved material for the CareLoop assistant. Each section stands alone and can be cited on its own.

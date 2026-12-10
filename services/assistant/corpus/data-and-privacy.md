@@ -1,3 +1,9 @@
+---
+programmes:
+medicines:
+readings:
+conditions:
+---
 # Your data and privacy in CareLoop
 
 Synthetic approved material for the CareLoop assistant. Each section stands alone and can be cited on its own.
