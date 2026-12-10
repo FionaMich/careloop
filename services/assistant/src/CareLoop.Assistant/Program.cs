@@ -45,7 +45,8 @@ public static class AssistantServices
         services.AddHealthChecks().AddCheck<ModelHealthCheck>("model-provider", tags: ["ready"]);
 
         // The project copies services/assistant/corpus beside the binaries, so the base directory holds it in tests, `dotnet run` and the image.
-        services.AddSingleton<IRetriever>(_ => KeywordRetriever.FromDirectory(Path.Combine(AppContext.BaseDirectory, options.CorpusPath)));
+        services.AddSingleton<ISearchStage>(_ => KeywordRetriever.FromDirectory(Path.Combine(AppContext.BaseDirectory, options.CorpusPath)));
+        services.AddSingleton<IRetriever, RetrievalPipeline>();
         services.AddSingleton<AnswerEngine>();
         services.AddHttpClient<IPatientContextSource, UpstreamPatientContextSource>(http =>
         {
