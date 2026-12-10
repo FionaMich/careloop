@@ -1,0 +1,23 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<EntityRelationships xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <EntityRelationship Name="business_unit_cl_case" />
+  <EntityRelationship Name="business_unit_cl_casereason" />
+  <EntityRelationship Name="business_unit_cl_referral" />
+  <EntityRelationship Name="cl_case_casereason" />
+  <EntityRelationship Name="cl_case_referral" />
+  <EntityRelationship Name="lk_cl_case_createdby" />
+  <EntityRelationship Name="lk_cl_case_modifiedby" />
+  <EntityRelationship Name="lk_cl_casereason_createdby" />
+  <EntityRelationship Name="lk_cl_casereason_modifiedby" />
+  <EntityRelationship Name="lk_cl_referral_createdby" />
+  <EntityRelationship Name="lk_cl_referral_modifiedby" />
+  <EntityRelationship Name="owner_cl_case" />
+  <EntityRelationship Name="owner_cl_casereason" />
+  <EntityRelationship Name="owner_cl_referral" />
+  <EntityRelationship Name="team_cl_case" />
+  <EntityRelationship Name="team_cl_casereason" />
+  <EntityRelationship Name="team_cl_referral" />
+  <EntityRelationship Name="user_cl_case" />
+  <EntityRelationship Name="user_cl_casereason" />
+  <EntityRelationship Name="user_cl_referral" />
+</EntityRelationships>
