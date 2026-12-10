@@ -398,6 +398,44 @@ Principles applied: integrate early and run the real thing; health checks descri
 
 </details>
 
+<details>
+<summary><strong>12b. On AKS</strong>: Terraform from GitHub Actions with OIDC, signed images, Argo CD syncing the cluster from <code>deploy/</code></summary>
+
+The deploy workflow (`.github/workflows/deploy.yml`) is the only path to the cloud. On a merge to `main` it runs `terraform apply` with a federated token (no stored cloud keys), builds every service image from the repository root, scans it with Trivy, attaches an SBOM, signs it with cosign, and commits the new tags into `deploy/charts/<service>/values-dev.yaml`. Argo CD watches that folder and syncs the cluster; the `production` environment gate means a person approves each run.
+
+![kubectl get pods across the cluster: Argo CD, ingress, cert-manager and the five CareLoop services listed, with the Argo CD application list showing each service application Synced](.github/readme/12b-aks-deploy/01-platform-pods.jpg)
+
+![Argo CD application detail: the care-record application Synced and Progressing, the pod in CreateContainerConfigError with the event "secret care-record-secrets not found", the point where Key Vault secrets join the charts](.github/readme/12b-aks-deploy/02-argocd-sync.jpg)
+
+Three runs failed before one passed, each for a reason now fixed in code: Azure stores the Postgres Entra administrator name truncated, so Terraform wanted to replace it every run (now ignored); the tags job ran `yq` against a values file that did not exist yet on a first deploy (now created first); and a transitive `Microsoft.Bcl.Cryptography` 10.0.2 tripped the vulnerability gate in CI (now pinned to the patched release). The pods wait on one more step, the Key Vault secret provider in each chart, tracked on the deploy issue.
+
+Principles applied: a pipeline you can rerun is worth more than one that worked once; fail on known vulnerabilities, then fix the dependency rather than the gate.
+
+</details>
+
+<details>
+<summary><strong>10. Power Apps care-team worklist and referral desk</strong>: Dataverse tables from code, a model-driven app, a React code component in the CareLoop design language</summary>
+
+The staff side is a model-driven Power App on Dataverse, built entirely from scripts in `power-platform/scripts/` so it can be recreated in any environment: `schema.py` creates the publisher, solution, choice sets and three tables (Case, Case reason, Referral) with alternate keys for idempotent upserts; `views_forms.py` shapes the views and forms; `sync_worklist.py` pushes the live care-coordination worklist in (ids and codes only, never names); `seed_referrals.py` and `seed_bulk.py` fill it with a deterministic synthetic dataset of 120 cases, 219 reasons and 60 referrals so every view has something to show. `make power-schema` and `make power-sync` run them.
+
+The default grid is replaced on the Cases view by a Power Apps component framework control, `power-platform/pcf/worklist/`, written in React against the shared design tokens (`apps/design-tokens`), so the worklist looks like the rest of CareLoop rather than a stock grid: a priority rail, counts by priority, filters for urgent and unassigned work, the reason behind every flag, and how long each case has waited.
+
+![Cases view rendered by the CareLoop worklist component: eyebrow "Care team worklist", a count of cases waiting, chips for Urgent, High, Medium and Low, filter pills, a "Synthetic data" badge, and rows with a coloured priority rail, patient id, programme and tier, the reason it is here, state and assignee, and the waiting time](.github/readme/10-power-apps-staff/01-worklist.jpg)
+
+![The same worklist filtered to unassigned cases: only cases with no assignee remain, still most urgent first, so a coordinator sees what nobody has picked up](.github/readme/10-power-apps-staff/01b-worklist-unassigned.jpg)
+
+![A case form: reference, patient id, programme, tier, priority, state, opened time, assignee, and a Reasons subgrid listing each alert or missed check-in with its code and whether it was acknowledged](.github/readme/10-power-apps-staff/02-case-form.jpg)
+
+![Open referrals view: referral name, patient id, specialty, urgency, status, sent and due dates, sorted by due date with closed referrals excluded](.github/readme/10-power-apps-staff/03-referrals.jpg)
+
+![Active case reasons view: 222 rows of alert, missed check-in and overdue referral reasons with their codes and observed time](.github/readme/10-power-apps-staff/04-case-reasons.jpg)
+
+What crossed into Dataverse is the minimum: case and reason ids, patient ids, codes and status. No names, no readings, no free text from a patient. The environment sits in the North America geography (the tenant only offers macro-region placement, so it landed in Canada), recorded in the residency register. Power Automate approvals and the DLP policy are the next tickets on this section.
+
+Principles applied: build the staff app the way the services are built, from code that reruns; the design system is the brand, so the code component borrows the same tokens; the least data that answers the question is the data that moves.
+
+</details>
+
 ## Branches and releases
 
 `main` is protected: pull requests only, required checks, one approving review. One branch and one pull request per ticket, named `<issue>-<slug>`, with test results and screenshots in the description. Each phase ends with a tag and a `demo-YYYY-MM-DD` release carrying the demo video.

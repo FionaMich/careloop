@@ -4,7 +4,7 @@ SHELL := /bin/bash
 DOTNET ?= $(shell command -v dotnet 2>/dev/null || echo $(HOME)/.dotnet/dotnet)
 COMPOSE := docker compose
 
-.PHONY: help new-service test-template up down seed test test-edge test-e2e test-contract eval chaos load cluster-up screenshots chain chain-bench deploy destroy test-all build mobile test-mobile
+.PHONY: help power-schema power-sync power-pcf new-service test-template up down seed test test-edge test-e2e test-contract eval chaos load cluster-up screenshots chain chain-bench deploy destroy test-all build mobile test-mobile
 
 help: ## List commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -73,5 +73,14 @@ mobile: ## Start the patient app with Expo (set EXPO_PUBLIC_API_URL to the gatew
 
 test-mobile: ## Patient app unit tests: red-flag rules, sync queue, conflict rules (no device needed)
 	cd apps/mobile && npx jest --ci
+
+power-schema: ## Create or update the Dataverse tables, views and forms for the staff app (az login as the Power Platform user first)
+	AZURE_CONFIG_DIR=$${AZURE_CONFIG_DIR:-$(HOME)/.azure-careloop-pp} python3 power-platform/scripts/schema.py && AZURE_CONFIG_DIR=$${AZURE_CONFIG_DIR:-$(HOME)/.azure-careloop-pp} python3 power-platform/scripts/views_forms.py
+
+power-sync: ## Push the live worklist (ids and codes only) from the gateway into Dataverse, then the bulk synthetic cases and referrals
+	AZURE_CONFIG_DIR=$${AZURE_CONFIG_DIR:-$(HOME)/.azure-careloop-pp} python3 power-platform/scripts/sync_worklist.py $${GATEWAY_URL:-http://localhost:8080} && AZURE_CONFIG_DIR=$${AZURE_CONFIG_DIR:-$(HOME)/.azure-careloop-pp} python3 power-platform/scripts/seed_referrals.py && AZURE_CONFIG_DIR=$${AZURE_CONFIG_DIR:-$(HOME)/.azure-careloop-pp} python3 power-platform/scripts/seed_bulk.py
+
+power-pcf: ## Build, test and push the worklist code component to the current pac environment
+	cd power-platform/pcf/worklist && npm test && npm run build && pac pcf push --publisher-prefix cl
 
 test-all: build test-template test test-edge test-mobile test-e2e test-contract eval chaos ## Everything, as CI runs it

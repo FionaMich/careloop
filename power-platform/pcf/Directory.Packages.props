@@ -1,0 +1,6 @@
+<Project>
+  <!-- The repository root enables central package management for the .NET services; the PCF project pins its own versions. -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+</Project>
