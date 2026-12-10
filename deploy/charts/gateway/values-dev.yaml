@@ -2,6 +2,9 @@ replicaCount: 1
 ingress:
   # The ingress controller's public address through nip.io until a real name and certificate exist.
   host: careloop.57.165.171.147.nip.io
+  tlsSecret: gateway-tls
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
 image:
   repository: crcareloopdevcus8a56.azurecr.io/careloop/gateway
   tag: 5a3c9f2efa89
