@@ -85,6 +85,7 @@
       <RootComponent type="1" schemaName="cl_case" behavior="0" />
       <RootComponent type="1" schemaName="cl_casereason" behavior="0" />
       <RootComponent type="1" schemaName="cl_referral" behavior="0" />
+      <RootComponent type="29" id="{32536820-a3f4-f111-a5ed-7c1e52534b37}" behavior="0" />
       <RootComponent type="62" schemaName="cl_CareLoopcareteam" behavior="0" />
       <RootComponent type="66" schemaName="cl_CareLoop.Worklist" behavior="0" />
       <RootComponent type="80" schemaName="cl_CareLoopcareteam" behavior="0" />

@@ -97,6 +97,7 @@ power-sync: ## Push the live worklist (ids and codes only) from the gateway into
 power-export: ## Export the CareLoopStaff solution from Dataverse and unpack it as source under power-platform/solutions/
 	$(HOME)/.dotnet/tools/pac solution export --name CareLoopStaff --path /tmp/CareLoopStaff.zip --managed false --overwrite
 	$(HOME)/.dotnet/tools/pac solution unpack --zipfile /tmp/CareLoopStaff.zip --folder power-platform/solutions/CareLoopStaff --packagetype Unmanaged --allowDelete
+	rm -f power-platform/solutions/CareLoopStaff/environmentvariabledefinitions/*/environmentvariablevalues.json  # per-environment values stay out of git
 	rm -f /tmp/CareLoopStaff.zip
 
 power-pcf: ## Build, test and push the worklist code component to the current pac environment
