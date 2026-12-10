@@ -77,6 +77,50 @@ public sealed partial class ScriptedModelGateway : IModelGateway
     private static partial Regex Word();
 }
 
+/// <summary>
+/// A deterministic stand-in for EmbeddingGemma: each stemmed token is hashed (FNV-1a, so the value is the same in every
+/// process) into one of 64 dimensions and the vector is l2-normalised, so cosine similarity is word overlap.
+/// </summary>
+public sealed class HashingEmbedder : IEmbedder
+{
+    public string Model => "hashing-fake";
+
+    public int Dimension => 64;
+
+    public bool IsConfigured => true;
+
+    public int Calls { get; private set; }
+
+    public Task<IReadOnlyList<float[]>> EmbedAsync(IReadOnlyList<string> texts, CancellationToken ct)
+    {
+        Calls++;
+        return Task.FromResult<IReadOnlyList<float[]>>(texts.Select(Embed).ToList());
+    }
+
+    public float[] Embed(string text)
+    {
+        var vector = new float[Dimension];
+        foreach (var token in KeywordRetriever.Tokenise(text))
+        {
+            vector[(int)(Fnv1a(token) % (uint)Dimension)] += 1;
+        }
+
+        var length = MathF.Sqrt(vector.Sum(v => v * v));
+        return length == 0 ? vector : vector.Select(v => v / length).ToArray();
+    }
+
+    private static uint Fnv1a(string text)
+    {
+        var hash = 2166136261u;
+        foreach (var c in text)
+        {
+            hash = (hash ^ c) * 16777619u;
+        }
+
+        return hash;
+    }
+}
+
 /// <summary>Patient records by id, set by each test; unknown patients get an empty context, as a down upstream would.</summary>
 public sealed class FakePatientContextSource : IPatientContextSource
 {

@@ -45,7 +45,26 @@ public static class AssistantServices
         services.AddHealthChecks().AddCheck<ModelHealthCheck>("model-provider", tags: ["ready"]);
 
         // The project copies services/assistant/corpus beside the binaries, so the base directory holds it in tests, `dotnet run` and the image.
-        services.AddSingleton<ISearchStage>(_ => KeywordRetriever.FromDirectory(Path.Combine(AppContext.BaseDirectory, options.CorpusPath)));
+        services.AddSingleton(_ => KeywordRetriever.FromDirectory(Path.Combine(AppContext.BaseDirectory, options.CorpusPath)));
+        services.AddSingleton<ISearchStage>(sp => sp.GetRequiredService<KeywordRetriever>());
+
+        var ollama = config.GetSection("Ollama").Get<OllamaOptions>() ?? new OllamaOptions();
+        ollama.BaseUrl = config["OLLAMA_BASE_URL"] ?? ollama.BaseUrl;
+        services.AddSingleton(ollama);
+        if (ollama.BaseUrl.Length > 0)
+        {
+            services.AddHttpClient<IEmbedder, OllamaEmbedder>(http =>
+            {
+                http.BaseAddress = new Uri(ollama.BaseUrl);
+                http.Timeout = TimeSpan.FromSeconds(10);
+            });
+            services.AddSingleton<ISearchStage>(sp => new VectorStage(sp.GetRequiredService<IEmbedder>(), sp.GetRequiredService<KeywordRetriever>().Chunks));
+        }
+        else
+        {
+            services.AddSingleton<IEmbedder, NullEmbedder>();
+        }
+
         services.AddSingleton<IRetriever, RetrievalPipeline>();
         services.AddSingleton<AnswerEngine>();
         services.AddHttpClient<IPatientContextSource, UpstreamPatientContextSource>(http =>
