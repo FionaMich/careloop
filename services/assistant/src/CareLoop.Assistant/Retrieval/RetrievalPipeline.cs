@@ -96,7 +96,8 @@ public sealed class RetrievalPipeline(IEnumerable<ISearchStage> stages, IModelGa
             }
         }
 
-        var fused = Fuse(lists, limit);
+        // On a tied RRF score the graph wins: a section linked to the patient's own medicine or programme outranks an equal-rank word match.
+        var fused = Fuse(lists.OrderBy(l => l.Count == 0 || l[0].Stage == Stages.Graph ? 0 : 1).ToList(), limit);
         traces.Add(new StageTrace(Stages.Fusion, fused.Count, 0));
         AssistantTelemetry.EndStage(AssistantTelemetry.StartStage(Stages.Fusion), fused.Count, skipped: false);
         return (fused, traces);

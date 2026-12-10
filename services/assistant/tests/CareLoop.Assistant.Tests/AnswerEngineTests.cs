@@ -85,7 +85,7 @@ public sealed class AnswerEngineTests
 
         Assert.Equal(Outcome.Answered, turn.Outcome);
         Assert.DoesNotContain("doubled", turn.Answer);
-        Assert.Contains("corpus: daily-weight", turn.Citations);
+        Assert.Contains(turn.Citations, c => c.EndsWith("daily-weight", StringComparison.Ordinal));
         Assert.Equal([CallRole.Grade, CallRole.Answer, CallRole.Verify], turn.Calls.Select(c => c.Role));
     }
 
