@@ -178,6 +178,7 @@ jobs:
           for svc in $(echo "$SERVICES" | jq -r '.[]'); do
             file="deploy/charts/$svc/values-dev.yaml"
             mkdir -p "$(dirname "$file")"
+            [ -f "$file" ] || echo "{}" > "$file"
             REPO="$REGISTRY/careloop/$svc" TAG="$tag" yq -i '.image.repository = strenv(REPO) | .image.tag = strenv(TAG)' "$file"
           done
           git config user.name "github-actions[bot]"
