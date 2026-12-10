@@ -9,3 +9,4 @@ templates/
 **/*.md
 .env
 .env.*
+!services/assistant/corpus/*.md
