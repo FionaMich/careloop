@@ -1,16 +1,12 @@
 image:
   repository: crcareloopdevcus8a56.azurecr.io/careloop/readings
-  tag: 32e11a80874d
-
+  tag: 060fd10ea078
 # One small node in dev: one replica per service.
 replicaCount: 1
-
 # Nothing secret is needed: Postgres and Service Bus both accept the pod's workload identity token.
 existingSecret: ""
-
 workloadIdentity:
   clientId: 26a7cd4e-1327-4389-9e50-bd49d318110c
-
 config:
   Database__EntraAuth: "true"
   ConnectionStrings__Database: "Host=psql-careloop-dev-cus-8a56.postgres.database.azure.com;Database=readings;Username=id-readings-careloop-dev-cus;SslMode=Require"
