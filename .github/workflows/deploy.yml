@@ -92,12 +92,17 @@ jobs:
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
       - name: Install Argo CD and the root app
+        # The CLI sometimes fails its own polling with "invalid status 'OK'"; the script converges, so retry.
         run: |
-          az aks command invoke --resource-group "$RESOURCE_GROUP" --name "$AKS_NAME" \
-            --command "bash install.sh" \
-            --file deploy/argocd/bootstrap/install.sh \
-            --file deploy/argocd/bootstrap/argocd-values.yaml \
-            --file deploy/argocd/root.yaml
+          for attempt in 1 2 3; do
+            az aks command invoke --resource-group "$RESOURCE_GROUP" --name "$AKS_NAME" \
+              --command "bash install.sh" \
+              --file deploy/argocd/bootstrap/install.sh \
+              --file deploy/argocd/bootstrap/argocd-values.yaml \
+              --file deploy/argocd/root.yaml && exit 0
+            echo "attempt $attempt failed, retrying"; sleep 20
+          done
+          exit 1
 
   build:
     needs: [changes, infra]
