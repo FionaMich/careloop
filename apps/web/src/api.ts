@@ -82,6 +82,19 @@ export interface Case {
   reasons: Reason[];
 }
 
+// care-coordination: SankeyView. Counts only, no ids, so the chart can never show who a patient is.
+export type JourneyStage = 'programme' | 'reason' | 'priority' | 'state';
+export interface JourneyNode { id: string; stage: JourneyStage; label: string; value: number }
+export interface JourneyLink { source: string; target: string; value: number }
+export interface JourneySankey {
+  generatedAt: string;
+  window: { from: string; to: string };
+  cases: number;
+  stages: JourneyStage[];
+  nodes: JourneyNode[];
+  links: JourneyLink[];
+}
+
 // Shapes copied from epic-integration: SummaryView and FhirSummary in Api/EpicIntegrationApi.cs and Domain/FhirSummary.cs.
 export interface CodedItem { system: string | null; code: string | null; display: string | null }
 export interface EpicSummary {
@@ -126,6 +139,7 @@ export const api = {
   alerts: (id: string) => get<Alert[]>(`/readings/v1/patients/${id}/alerts`),
   worklist: () => get<Case[]>('/care-coordination/v1/worklist'),
   case: (id: string) => get<Case>(`/care-coordination/v1/cases/${id}`),
+  journeys: (days: number) => get<JourneySankey>('/care-coordination/v1/journeys/sankey' + q({ days: String(days) })),
   epicSummary: (id: string) => get<EpicSummary>(`/epic-integration/v1/patients/${id}/epic/summary`),
   // The backend answers with a redirect to Epic's authorize endpoint, so the browser navigates to it rather than fetching.
   smartAuthorizeUrl: (iss: string, launch: string, patientId: string) =>

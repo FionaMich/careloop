@@ -6,6 +6,7 @@ import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, RouterProvider } from 'react-router';
 import { App } from './App';
 import { Callback } from './routes/Callback';
+import { Journeys } from './routes/Journeys';
 import { Launch } from './routes/Launch';
 import { PatientView } from './routes/Patient';
 import { Worklist } from './routes/Worklist';
@@ -24,6 +25,7 @@ const router = createBrowserRouter([
     children: [
       { path: '/', element: <Worklist /> },
       { path: '/worklist', element: <Worklist /> },
+      { path: '/journeys', element: <Journeys /> },
       { path: '/launch', element: <Launch /> },
       { path: '/smart/callback', element: <Callback /> },
       { path: '/patients/:id', element: <PatientView /> },

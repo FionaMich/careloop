@@ -30,6 +30,7 @@ code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 0.92em
 }
 [data-theme="dark"] .topbar { background: var(--cl-color-card); color: var(--cl-color-text); border-bottom: 1px solid var(--cl-color-line); }
 .topbar a { color: inherit; text-decoration: none; }
+.topbar nav { display: flex; gap: var(--cl-space-5); }
 .topbar nav a { opacity: 0.8; padding: var(--cl-space-2) 0; }
 .topbar nav a[aria-current="page"] { opacity: 1; box-shadow: inset 0 -2px 0 var(--cl-color-accent); }
 .brand { display: inline-flex; align-items: center; gap: var(--cl-space-2); font-weight: 600; letter-spacing: -0.01em; }
@@ -145,3 +146,39 @@ button, .button {
 .worklist th.num, .worklist td.num { text-align: right; }
 .reasons { list-style: none; padding: 0; display: grid; gap: 2px; }
 .row-link { font-weight: 600; }
+
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.segmented { display: inline-flex; padding: 2px; border: 1px solid var(--cl-color-line); border-radius: var(--cl-radius-pill); background: var(--cl-color-card); }
+.segmented button { height: 30px; padding: 0 var(--cl-space-4); border-radius: var(--cl-radius-pill); background: transparent; color: var(--cl-color-text-muted); font-weight: 500; font-size: var(--cl-type-sm-size); }
+.segmented button[aria-pressed="true"] { background: var(--cl-color-primary); color: var(--cl-color-on-primary); }
+
+.journeys-summary { display: flex; align-items: flex-end; gap: var(--cl-space-8); padding-bottom: var(--cl-space-5); margin-bottom: var(--cl-space-2); border-bottom: 1px solid var(--cl-color-line); }
+.journeys-summary .value { display: block; font-size: 44px; line-height: 44px; font-weight: 600; letter-spacing: -0.03em; color: var(--cl-color-primary); }
+.journeys-summary .label { display: block; margin-top: var(--cl-space-1); font-size: var(--cl-type-sm-size); line-height: var(--cl-type-sm-line); color: var(--cl-color-text-muted); white-space: nowrap; }
+.journeys-summary p { max-width: 600px; }
+.journeys-summary p::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--cl-color-accent); margin-right: var(--cl-space-2); vertical-align: 2px; }
+
+.sankey { position: relative; width: 100%; }
+.sankey svg { display: block; overflow: visible; font-family: inherit; }
+.sankey-stage { font-size: var(--cl-type-xs-size); font-weight: 600; letter-spacing: 0.01em; fill: var(--cl-color-text-muted); }
+.sankey-label { font-size: var(--cl-type-sm-size); font-weight: 600; fill: var(--cl-color-text); pointer-events: none; }
+.sankey-count { font-size: var(--cl-type-xs-size); font-weight: 500; fill: var(--cl-color-text-muted); font-variant-numeric: tabular-nums; pointer-events: none; }
+.sankey-link { opacity: 0.38; mix-blend-mode: multiply; transition: opacity var(--cl-motion-fast) var(--cl-motion-ease); animation: sankey-in var(--cl-motion-slow) var(--cl-motion-ease) both; }
+[data-theme="dark"] .sankey-link { mix-blend-mode: screen; opacity: 0.45; }
+.sankey-link[data-state="hot"] { opacity: 0.85; }
+.sankey-link[data-state="dim"] { opacity: 0.07; }
+.sankey-node { cursor: pointer; transition: opacity var(--cl-motion-fast) var(--cl-motion-ease); outline: none; }
+.sankey-node:hover rect, .sankey-node:focus-visible rect { filter: brightness(1.15); }
+.sankey-node:focus-visible rect { stroke: var(--cl-color-focus); stroke-width: 2px; }
+.sankey-node[data-state="dim"] { opacity: 0.3; }
+.sankey-tip {
+  position: absolute; transform: translate(-50%, calc(-100% - 12px)); pointer-events: none; z-index: 5; white-space: nowrap;
+  padding: var(--cl-space-1) var(--cl-space-3); border-radius: var(--cl-radius-sm);
+  background: var(--cl-color-primary); color: var(--cl-color-on-primary);
+  font-size: var(--cl-type-sm-size); line-height: var(--cl-type-sm-line); font-weight: 500; font-variant-numeric: tabular-nums;
+  box-shadow: var(--cl-shadow-raised);
+}
+.sankey-hint { margin-top: var(--cl-space-4); font-size: var(--cl-type-sm-size); line-height: var(--cl-type-sm-line); }
+@keyframes sankey-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .sankey-link { animation: none; } }

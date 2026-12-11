@@ -1,4 +1,4 @@
-import type { Alert, Case, EpicSummary, Medicine, Patient, Reading } from '../api';
+import type { Alert, Case, EpicSummary, JourneyLink, JourneyNode, JourneySankey, JourneyStage, Medicine, Patient, Reading } from '../api';
 
 // Named synthetic personas, the same ones the care-record seeder loads. Ids here are fixed for the fixtures only;
 // the seeder draws its own from its seed.
@@ -51,6 +51,57 @@ export const cases: Case[] = [
     reasons: [{ id: 'r4', kind: 'ReferralOverdue', sourceId: 'ref-1', code: 'retinal-screening-overdue', observedAt: day(6, 9), alertClosed: false, acknowledged: false }] },
 ];
 
+// Synthetic caseload for the journey chart: one row per path, with how many days ago those cases opened and how many there were.
+// The builder mirrors care-coordination's JourneyFlows, so the mock stays consistent (every node equals the sum of its links).
+const stages: JourneyStage[] = ['programme', 'reason', 'priority', 'state'];
+const priorityRank: Record<string, number> = { Urgent: 0, High: 1, Medium: 2, Low: 3 };
+const journeys: [programme: string, reason: string, priority: string, state: string, outcome: string | null, daysAgo: number, count: number][] = [
+  ['Hypertension', 'AlertRaised', 'Urgent', 'Closed', 'alerts_resolved', 12, 14],
+  ['Hypertension', 'AlertRaised', 'High', 'InProgress', null, 5, 11],
+  ['Hypertension', 'AlertRaised', 'High', 'Closed', 'alerts_resolved', 40, 9],
+  ['Hypertension', 'MissedCheckIn', 'Medium', 'Open', null, 3, 6],
+  ['Hypertension', 'MissedCheckIn', 'Low', 'Closed', 'no_action_needed', 70, 4],
+  ['Hypertension', 'ReferralOverdue', 'Medium', 'Closed', 'referral_completed', 140, 6],
+  ['Diabetes', 'AlertRaised', 'Medium', 'Open', null, 8, 7],
+  ['Diabetes', 'ReferralOverdue', 'Low', 'InProgress', null, 20, 8],
+  ['Diabetes', 'ReferralOverdue', 'Medium', 'Closed', 'referral_completed', 55, 10],
+  ['Diabetes', 'MissedCheckIn', 'Low', 'Open', null, 2, 5],
+  ['Diabetes', 'AlertRaised', 'Low', 'Closed', 'alerts_resolved', 200, 9],
+  ['HeartFailure', 'AlertRaised', 'Urgent', 'InProgress', null, 1, 9],
+  ['HeartFailure', 'AlertRaised', 'Urgent', 'Closed', 'alerts_resolved', 33, 12],
+  ['HeartFailure', 'AlertRaised', 'High', 'Closed', 'admitted', 60, 3],
+  ['HeartFailure', 'MissedCheckIn', 'High', 'Open', null, 6, 4],
+  ['HeartFailure', 'ReferralOverdue', 'Medium', 'InProgress', null, 80, 5],
+  ['HeartFailure', 'AlertRaised', 'Urgent', 'Closed', 'admitted', 300, 4],
+];
+
+export function journeySankey(days: number): JourneySankey {
+  const nodes = new Map<string, JourneyNode>();
+  const links = new Map<string, JourneyLink>();
+  let cases = 0;
+  for (const [programme, reason, priority, state, outcome, daysAgo, count] of journeys) {
+    if (daysAgo > days) continue;
+    cases += count;
+    const labels = [programme, reason, priority, state === 'Closed' && outcome ? `Closed: ${outcome}` : state];
+    const path = labels.map((label, i) => ({ id: `${stages[i]}:${label}`, stage: stages[i], label }));
+    path.forEach((p, i) => {
+      const node = nodes.get(p.id) ?? { ...p, value: 0 };
+      node.value += count;
+      nodes.set(p.id, node);
+      if (i === 0) return;
+      const key = `${path[i - 1].id}>${p.id}`;
+      const link = links.get(key) ?? { source: path[i - 1].id, target: p.id, value: 0 };
+      link.value += count;
+      links.set(key, link);
+    });
+  }
+  const ordered = [...nodes.values()].sort((a, b) =>
+    stages.indexOf(a.stage) - stages.indexOf(b.stage) || (priorityRank[a.label] ?? 0) - (priorityRank[b.label] ?? 0) || b.value - a.value || a.label.localeCompare(b.label));
+  const position = new Map(ordered.map((n, i) => [n.id, i]));
+  const orderedLinks = [...links.values()].sort((a, b) => position.get(a.source)! - position.get(b.source)! || position.get(a.target)! - position.get(b.target)!);
+  return { generatedAt: day(0), window: { from: day(days), to: day(0) }, cases, stages, nodes: ordered, links: orderedLinks };
+}
+
 const snomed = (code: string, display: string) => ({ system: 'http://snomed.info/sct', code, display });
 const rxnorm = (code: string, display: string) => ({ system: 'http://www.nlm.nih.gov/research/umls/rxnorm', code, display });
 const epicBp = (systolic: number, diastolic: number, effectiveAt: string) => ({ loinc: '85354-9', name: 'BloodPressure', value: null, systolic, diastolic, unit: 'mmHg', effectiveAt });
@@ -86,6 +137,7 @@ const routes: [RegExp, Handler][] = [
   [/\/readings\/v1\/patients\/([^/]+)\/alerts$/, (m) => alerts[m[1]]],
   [/\/care-coordination\/v1\/worklist$/, () => cases],
   [/\/care-coordination\/v1\/cases\/([^/]+)$/, (m) => cases.find((c) => c.id === m[1])],
+  [/\/care-coordination\/v1\/journeys\/sankey$/, (_, url) => journeySankey(Number(url.searchParams.get('days') ?? 90))],
   [/\/epic-integration\/v1\/patients\/([^/]+)\/epic\/summary$/, (m) => epic[m[1]]],
   [/\/epic-integration\/v1\/smart\/callback$/, (_, url) => ({ patientId: url.searchParams.get('state') })],
 ];
