@@ -13,6 +13,7 @@ public sealed class OpenEhrReviewTests
     private static readonly Guid Ruth = Guid.Parse("01900000-0000-7000-8000-000000000001");
 
     [Theory]
+    [Trait("Category", "EdgeCase")]
     [InlineData(40, 30, "systolic")]
     [InlineData(400, 80, "systolic")]
     [InlineData(120, 10, "diastolic")]
@@ -28,6 +29,7 @@ public sealed class OpenEhrReviewTests
     }
 
     [Fact]
+    [Trait("Category", "EdgeCase")]
     public void EC_OEHR_001_refuses_a_reading_taken_in_the_future_or_with_no_time()
     {
         Assert.False(BloodPressureReview.TryCreate(130, 85, Now.AddHours(1), Now, out _, out var future));
@@ -68,6 +70,7 @@ public sealed class OpenEhrReviewTests
     }
 
     [Fact]
+    [Trait("Category", "EdgeCase")]
     public async Task EC_OEHR_004_two_first_reviews_racing_settle_on_the_one_ehr_ehrbase_kept()
     {
         var ehrbase = new FakeEhrbase();
@@ -106,6 +109,7 @@ public sealed class OpenEhrReviewTests
     }
 
     [Fact]
+    [Trait("Category", "EdgeCase")]
     public async Task EC_OEHR_003_an_ehrbase_error_becomes_unavailable_without_echoing_the_body()
     {
         var ehrbase = new FakeEhrbase();
@@ -119,6 +123,7 @@ public sealed class OpenEhrReviewTests
     }
 
     [Fact]
+    [Trait("Category", "EdgeCase")]
     public async Task EC_OEHR_003_an_unconfigured_ehrbase_is_unavailable_and_nothing_is_sent()
     {
         var ehrbase = new FakeEhrbase();

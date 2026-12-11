@@ -27,6 +27,7 @@ public sealed class ReviewApiTests(IntegrationFixture fixture)
     private static object Reading(int systolic = 138, int diastolic = 86) => new { systolic, diastolic, measuredAt = DateTimeOffset.UtcNow.AddMinutes(-5) };
 
     [Fact]
+    [Trait("Category", "EdgeCase")]
     public async Task EC_OEHR_001_an_impossible_reading_is_a_validation_problem_naming_the_field()
     {
         var client = fixture.App.CreateClient();
@@ -40,6 +41,7 @@ public sealed class ReviewApiTests(IntegrationFixture fixture)
     }
 
     [Fact]
+    [Trait("Category", "EdgeCase")]
     public async Task EC_OEHR_002_a_review_for_a_deceased_patient_is_refused_with_a_409_problem()
     {
         var client = fixture.App.CreateClient();
@@ -52,6 +54,7 @@ public sealed class ReviewApiTests(IntegrationFixture fixture)
     }
 
     [Fact]
+    [Trait("Category", "EdgeCase")]
     public async Task EC_OEHR_003_with_ehrbase_unavailable_a_review_answers_503_and_says_nothing_was_saved()
     {
         var client = fixture.App.CreateClient();
