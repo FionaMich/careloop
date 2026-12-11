@@ -1,6 +1,7 @@
 import { useParams } from 'react-router';
 import { api, type Alert, type Case, type Reading, type ReadingKind } from '../api';
 import { ageOn, shortDate, shortDateTime, useRemote } from '../hooks';
+import { ReviewForm } from './Review';
 import { alertTone, caseStateLabel, kindLabel, Loaded, Panel, priorityTone, programmeLabel, reasonText, Tag } from '../ui';
 
 const readingText = (r: Reading) => (r.kind === 'BloodPressure' ? `${r.systolic}/${r.diastolic}` : String(r.value));
@@ -150,18 +151,7 @@ export function PatientView() {
           </Loaded>
         </Panel>
 
-        <Panel title="Chronic care review">
-          <form className="review" onSubmit={(ev) => ev.preventDefault()} aria-describedby="review-note">
-            <p id="review-note" className="muted">A structured review stored as an openEHR composition. The form arrives with the openEHR section; nothing is saved yet.</p>
-            <label>Review type
-              <select name="type" disabled><option>Between-visit review</option></select>
-            </label>
-            <label>Assessment
-              <textarea name="assessment" rows={3} disabled placeholder="Not yet available" />
-            </label>
-            <button type="submit" className="button" disabled>Save review</button>
-          </form>
-        </Panel>
+        <ReviewForm patientId={id} deceased={patient.state === 'ok' && patient.data.deceasedAt !== null} />
       </div>
     </>
   );

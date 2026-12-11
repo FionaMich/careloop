@@ -1,4 +1,4 @@
-import type { Alert, Case, EpicSummary, JourneyLink, JourneyNode, JourneySankey, JourneyStage, Medicine, Patient, Reading } from '../api';
+import type { Alert, StoredReview, Case, EpicSummary, JourneyLink, JourneyNode, JourneySankey, JourneyStage, Medicine, Patient, Reading } from '../api';
 
 // Named synthetic personas, the same ones the care-record seeder loads. Ids here are fixed for the fixtures only;
 // the seeder draws its own from its seed.
@@ -125,12 +125,24 @@ export const epic: Record<string, EpicSummary> = {
     allergies: [] } },
 };
 
-type Handler = (m: RegExpMatchArray, url: URL) => unknown | undefined;
+// Reviews saved during a mock session; a POST adds one the way EHRbase would.
+export const reviews: Record<string, StoredReview[]> = {
+  [DANIEL]: [{ compositionUid: '6b1f0e52-3c1d-4a8e-9f42-1d2c3b4a5e6f::careloop::1', measuredAt: day(14, 10), systolic: 146, diastolic: 92 }],
+};
+
+type Handler = (m: RegExpMatchArray, url: URL, init?: RequestInit) => unknown | undefined;
 const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
 const notFound = () => new Response(JSON.stringify({ title: 'Not Found', status: 404 }), { status: 404, headers: { 'content-type': 'application/problem+json' } });
 
 // One row per endpoint the app calls; the regex is the route, the handler returns the body or undefined for 404.
 const routes: [RegExp, Handler][] = [
+  [/\/care-record\/v1\/patients\/([^/]+)\/reviews\/blood-pressure$/, (m, _, init) => {
+    if (init?.method !== 'POST') return reviews[m[1]] ?? (patients[m[1]] ? [] : undefined);
+    const body = JSON.parse(String(init.body)) as { systolic: number; diastolic: number; measuredAt: string };
+    const stored: StoredReview = { compositionUid: `${crypto.randomUUID()}::careloop::1`, ...body };
+    reviews[m[1]] = [stored, ...(reviews[m[1]] ?? [])];
+    return stored;
+  }],
   [/\/care-record\/v1\/patients\/([^/]+)\/medicines$/, (m) => medicines[m[1]]],
   [/\/care-record\/v1\/patients\/([^/]+)$/, (m) => patients[m[1]]],
   [/\/readings\/v1\/patients\/([^/]+)\/readings$/, (m) => readings[m[1]]],
@@ -150,7 +162,7 @@ export function installMockFetch() {
       const m = url.pathname.match(pattern);
       if (m) {
         await new Promise((r) => setTimeout(r, 120));
-        const body = handler(m, url);
+        const body = handler(m, url, init);
         return body === undefined ? notFound() : ok(body);
       }
     }

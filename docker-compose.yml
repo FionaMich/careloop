@@ -22,6 +22,11 @@ x-care-record-env: &care-record-env
   MigrateOnStartup: "true"
   OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
   CANARY_VALUES: ""
+  # Local-only EHRbase login, not a secret; Key Vault holds the cloud one.
+  Ehrbase__BaseUrl: http://ehrbase:8080/ehrbase/rest/openehr/v1
+  Ehrbase__User: careloop
+  Ehrbase__Password: ehrbase_local
+  Ehrbase__Territory: US
 
 x-assistant-env: &assistant-env
   ASPNETCORE_ENVIRONMENT: Development
@@ -129,6 +134,44 @@ services:
         condition: service_healthy
       otel-collector:
         condition: service_started
+
+  # openEHR clinical data repository (section 07). Its own Postgres, as EHRbase needs its own schemas and extensions.
+  ehrbase-db:
+    image: ehrbase/ehrbase-v2-postgres:16.2
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres_local
+      EHRBASE_USER_ADMIN: ehrbase
+      EHRBASE_PASSWORD_ADMIN: ehrbase_local
+      EHRBASE_USER: ehrbase_restricted
+      EHRBASE_PASSWORD: ehrbase_restricted_local
+    volumes:
+      - ehrbase-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  ehrbase:
+    image: ehrbase/ehrbase:2.40.0
+    restart: on-failure
+    environment:
+      DB_URL: jdbc:postgresql://ehrbase-db:5432/ehrbase
+      DB_USER_ADMIN: ehrbase
+      DB_PASS_ADMIN: ehrbase_local
+      DB_USER: ehrbase_restricted
+      DB_PASS: ehrbase_restricted_local
+      SECURITY_AUTHTYPE: BASIC
+      SECURITY_AUTHUSER: careloop
+      SECURITY_AUTHPASSWORD: ehrbase_local
+      SECURITY_AUTHADMINUSER: careloop_admin
+      SECURITY_AUTHADMINPASSWORD: ehrbase_admin_local
+    ports:
+      - "8096:8080"
+    depends_on:
+      ehrbase-db:
+        condition: service_healthy
 
   epic-integration:
     restart: on-failure  # a service that starts while Postgres is still recovering exits on 57P03; this retries it
@@ -277,6 +320,7 @@ services:
         condition: service_healthy
 
 volumes:
+  ehrbase-data:
   imaging-studies:
   postgres-data:
   ollama-data:
