@@ -38,6 +38,9 @@ builder.Services.AddHttpClient<EpicFhirClient>("epic");
 builder.Services.AddHttpClient<SmartClient>("epic");
 
 // CDS Hooks: the EHR's JWT is checked against its allow-listed JWKS; Hermes answers SNOMED CT subsumption when configured.
+// Epic FHIR MCP server for CareLoop's own agents: read-only tools, patient from the verified session header.
+builder.Services.AddEpicMcp();
+
 builder.Services.AddOptions<CdsHooksOptions>().BindConfiguration("CdsHooks");
 builder.Services.AddSingleton<CdsJwtValidator>();
 builder.Services.AddHttpClient(CdsJwtValidator.HttpClientName, http => http.Timeout = TimeSpan.FromSeconds(5));
@@ -61,6 +64,7 @@ else
 var app = builder.Build();
 app.MapCareLoopDefaults().MapEpicIntegrationApi();
 app.MapCdsHooks();
+app.MapEpicMcp();
 
 await app.RunAsync();
 return 0;
