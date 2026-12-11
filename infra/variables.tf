@@ -135,7 +135,7 @@ variable "enable_container_insights" {
 variable "services" {
   description = "Services that own a database and a workload identity. Gateway has neither."
   type        = list(string)
-  default     = ["care-record", "readings", "care-coordination", "epic-integration", "assistant"]
+  default     = ["care-record", "readings", "care-coordination", "epic-integration", "assistant", "imaging"]
 }
 
 variable "topics" {
@@ -157,4 +157,10 @@ variable "workload_namespace" {
   description = "Kubernetes namespace the services run in. Federated credentials and the policy scope depend on it."
   type        = string
   default     = "careloop"
+}
+
+variable "enable_imaging" {
+  description = "Create the Imaging Lab study container and Azure Machine Learning registry workspace."
+  type        = bool
+  default     = true
 }
