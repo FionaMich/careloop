@@ -7,7 +7,7 @@ replicaCount: 1
 # Vault; set keyVault.enabled to true after `make assistant-key` has written it.
 existingSecret: assistant-secrets
 keyVault:
-  enabled: false
+  enabled: true
   name: kv-careloop-dev-8a56
   tenantId: 2785eee8-2f68-4c95-ac0b-db52103d20e2
 workloadIdentity:
