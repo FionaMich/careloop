@@ -11,6 +11,11 @@ terraform {
 
 provider "azurerm" {
   features {
+    # Shared keys are off on every storage account, so the provider must not poll the data plane with a key
+    # after creating one (the imaging account failed exactly there); containers are managed through the resource manager API.
+    storage {
+      data_plane_available = false
+    }
     key_vault {
       # A dev environment is destroyed and rebuilt often; keep the vault name reusable.
       purge_soft_delete_on_destroy    = true
