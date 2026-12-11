@@ -1,0 +1,116 @@
+{
+  "_notes": [
+    "Applied to narration before synthesis; on-screen text keeps the real spelling. Longest term first."
+  ],
+  "replacements": [
+    {
+      "term": "PostgreSQL",
+      "say": "Postgres Q L"
+    },
+    {
+      "term": "Postgres",
+      "say": "Postgress",
+      "check": true
+    },
+    {
+      "term": "SQL",
+      "say": "S Q L"
+    },
+    {
+      "term": "JSON",
+      "say": "Jason"
+    },
+    {
+      "term": "API",
+      "say": "A P I"
+    },
+    {
+      "term": "APIs",
+      "say": "A P Is"
+    },
+    {
+      "term": "Kubernetes",
+      "say": "Koo-ber-net-eez",
+      "check": true
+    },
+    {
+      "term": "kubectl",
+      "say": "cube control"
+    },
+    {
+      "term": "p95",
+      "say": "P ninety-five"
+    },
+    {
+      "term": "ms",
+      "say": "milliseconds"
+    },
+    {
+      "term": "GB",
+      "say": "gigabytes"
+    },
+    {
+      "term": "AWS",
+      "say": "A W S"
+    },
+    {
+      "term": "Neo4j",
+      "say": "Neo four J"
+    },
+    {
+      "term": "URL",
+      "say": "U R L",
+      "check": true
+    },
+    {
+      "term": "TLS",
+      "say": "T L S",
+      "check": true
+    },
+    {
+      "term": "Argo CD",
+      "say": "Argo C D"
+    },
+    {
+      "term": "AKS",
+      "say": "A K S"
+    },
+    {
+      "term": "KEDA",
+      "say": "Kee-da"
+    },
+    {
+      "term": "DLP",
+      "say": "D L P"
+    },
+    {
+      "term": "k6",
+      "say": "k six"
+    },
+    {
+      "term": "README",
+      "say": "read me"
+    },
+    {
+      "term": "OpenTelemetry",
+      "say": "Open Telemetry"
+    },
+    {
+      "term": "LangSmith",
+      "say": "Lang Smith"
+    },
+    {
+      "term": "CareLoop",
+      "say": "Care Loop"
+    },
+    {
+      "term": "Dataverse",
+      "say": "Data verse"
+    },
+    {
+      "term": "cert-manager",
+      "say": "cert manager"
+    }
+  ],
+  "reviewed": []
+}
