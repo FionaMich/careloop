@@ -1,6 +1,6 @@
 # OpenTelemetry collector the services export to (OTEL_EXPORTER_OTLP_ENDPOINT). The same pipeline as
-# infra/otel/collector.yaml locally: receive everything over OTLP and print it. The Application Insights
-# exporter is added when its connection string reaches the cluster through Key Vault (no secret in Git).
+# infra/otel/collector.yaml locally, plus the Application Insights exporter. Its connection string is
+# mounted from Key Vault with the collector's workload identity (infra/workload-identity.tf); no secret in Git.
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -28,20 +28,54 @@ data:
     exporters:
       debug:
         verbosity: basic
+      azuremonitor:
+        connection_string: ${env:APPLICATIONINSIGHTS_CONNECTION_STRING}
     service:
       pipelines:
         traces:
           receivers: [otlp]
           processors: [memory_limiter, batch]
-          exporters: [debug]
+          exporters: [debug, azuremonitor]
         metrics:
           receivers: [otlp]
           processors: [memory_limiter, batch]
-          exporters: [debug]
+          exporters: [debug, azuremonitor]
         logs:
           receivers: [otlp]
           processors: [memory_limiter, batch]
-          exporters: [debug]
+          exporters: [debug, azuremonitor]
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: otel-collector
+  namespace: observability
+  annotations:
+    azure.workload.identity/client-id: 4a3f8dac-8ce1-4dd3-ab30-d6ecdcb82258
+---
+apiVersion: secrets-store.csi.x-k8s.io/v1
+kind: SecretProviderClass
+metadata:
+  name: otel-collector
+  namespace: observability
+spec:
+  provider: azure
+  parameters:
+    usePodIdentity: "false"
+    clientID: 4a3f8dac-8ce1-4dd3-ab30-d6ecdcb82258
+    keyvaultName: kv-careloop-dev-8a56
+    tenantId: 2785eee8-2f68-4c95-ac0b-db52103d20e2
+    objects: |
+      array:
+        - |
+          objectName: appinsights-connection-string
+          objectType: secret
+  secretObjects:
+    - secretName: otel-collector-secrets
+      type: Opaque
+      data:
+        - objectName: appinsights-connection-string
+          key: APPLICATIONINSIGHTS_CONNECTION_STRING
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -59,7 +93,9 @@ spec:
     metadata:
       labels:
         app.kubernetes.io/name: otel-collector
+        azure.workload.identity/use: "true"
     spec:
+      serviceAccountName: otel-collector
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
@@ -70,6 +106,9 @@ spec:
         - name: collector
           image: otel/opentelemetry-collector-contrib:0.149.0
           args: ["--config=/etc/otel/config.yaml"]
+          envFrom:
+            - secretRef:
+                name: otel-collector-secrets
           ports:
             - name: otlp-grpc
               containerPort: 4317
@@ -87,10 +126,19 @@ spec:
             - name: config
               mountPath: /etc/otel
               readOnly: true
+            - name: secrets
+              mountPath: /mnt/secrets
+              readOnly: true
       volumes:
         - name: config
           configMap:
             name: otel-collector
+        - name: secrets
+          csi:
+            driver: secrets-store.csi.k8s.io
+            readOnly: true
+            volumeAttributes:
+              secretProviderClass: otel-collector
 ---
 apiVersion: v1
 kind: Service

@@ -88,16 +88,9 @@ public static class AssistantServices
 
         services.ConfigureOpenTelemetryTracerProvider(tracing => tracing.AddSource(AssistantTelemetry.SourceName));
         // LangSmith receives the same spans over OTLP; only synthetic data is traced and no span carries text. The key is a header, never logged.
-        if (config["LANGSMITH_API_KEY"] is { Length: > 0 } langSmithKey)
+        if (LangSmithExporter(config) is { } langSmith)
         {
-            var endpoint = (config["LANGSMITH_ENDPOINT"] ?? "https://api.smith.langchain.com").TrimEnd('/');
-            var project = config["LANGSMITH_PROJECT"] ?? "careloop-assistant";
-            services.ConfigureOpenTelemetryTracerProvider(tracing => tracing.AddOtlpExporter("langsmith", exporter =>
-            {
-                exporter.Endpoint = new Uri($"{endpoint}/otel/v1/traces");
-                exporter.Protocol = OtlpExportProtocol.HttpProtobuf;
-                exporter.Headers = $"x-api-key={langSmithKey},Langsmith-Project={project}";
-            }));
+            services.ConfigureOpenTelemetryTracerProvider(tracing => tracing.AddOtlpExporter("langsmith", langSmith));
         }
         services.AddSingleton<AnswerEngine>();
         services.AddHttpClient<IPatientContextSource, UpstreamPatientContextSource>(http =>
@@ -107,6 +100,20 @@ public static class AssistantServices
         });
         services.AddScoped<ConversationCommands>();
         return services;
+    }
+
+    /// <summary>OTLP exporter settings for LangSmith when LANGSMITH_API_KEY is set; null otherwise. The key becomes a header and is never logged.</summary>
+    public static Action<OtlpExporterOptions>? LangSmithExporter(IConfiguration config)
+    {
+        if (config["LANGSMITH_API_KEY"] is not { Length: > 0 } key) return null;
+        var endpoint = (config["LANGSMITH_ENDPOINT"] ?? "https://api.smith.langchain.com").TrimEnd('/');
+        var project = config["LANGSMITH_PROJECT"] ?? "careloop-assistant";
+        return exporter =>
+        {
+            exporter.Endpoint = new Uri($"{endpoint}/otel/v1/traces");
+            exporter.Protocol = OtlpExportProtocol.HttpProtobuf;
+            exporter.Headers = $"x-api-key={key},Langsmith-Project={project}";
+        };
     }
 
     public static IModelGateway CreateGateway(ModelOptions options, string? apiKey) =>
