@@ -16,6 +16,12 @@ variable "subscriptions" {
   type        = map(list(string))
 }
 
+variable "queues" {
+  description = "Point-to-point work queues (one consumer group), for workers that scale on backlog: the imaging studies queue."
+  type        = list(string)
+  default     = []
+}
+
 locals {
   subscriptions = { for pair in flatten([for topic, subs in var.subscriptions : [for sub in subs : { topic = topic, sub = sub }]]) : "${pair.topic}/${pair.sub}" => pair }
 }
@@ -50,6 +56,20 @@ resource "azurerm_servicebus_subscription" "this" {
   max_delivery_count                   = 10
   dead_lettering_on_message_expiration = true
   lock_duration                        = "PT1M"
+}
+
+# Work queues: a message is one study to score; duplicate detection on the study id makes a retried upload harmless,
+# and dead-lettering after 10 attempts keeps a film that keeps failing visible (EC-IMG-005).
+resource "azurerm_servicebus_queue" "this" {
+  for_each                                = toset(var.queues)
+  name                                    = each.value
+  namespace_id                            = azurerm_servicebus_namespace.this.id
+  requires_duplicate_detection            = true
+  duplicate_detection_history_time_window = "PT10M"
+  max_delivery_count                      = 10
+  dead_lettering_on_message_expiration    = true
+  lock_duration                           = "PT5M"
+  default_message_ttl                     = "P1D"
 }
 
 output "id" { value = azurerm_servicebus_namespace.this.id }
