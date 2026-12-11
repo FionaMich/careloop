@@ -350,6 +350,21 @@ Principles applied: design tokens as data with a test, not a style guide as pros
 </details>
 
 <details>
+<summary><strong>08c. Patient journeys</strong>: the caseload as an interactive D3 Sankey, counts only, no patient visible</summary>
+
+Fiona asked for a journey chart clinicians would want to look at. `GET /v1/journeys/sankey` in care-coordination folds every case opened in a window into four stages (programme, first reason, priority, end state) and returns nodes and links with counts; the response never carries an id, and a test asserts that. The page at `/journeys` lays the graph out with `d3-sankey` and renders SVG from React: nodes take their colour from the same tone registry as the worklist, so Urgent is the same coral here as there; hovering a band lights its whole path; every band carries its count; the window switches between 30, 90 and 365 days; and one sentence above the chart states the largest flow and the share of cases closed. Dark mode comes from the design tokens, motion respects `prefers-reduced-motion`, and the chart is keyboard focusable.
+
+![Patient journeys in light mode: 107 synthetic cases flowing from three programmes through their first flag and priority to open, in progress or closed outcomes, with a count on every band](.github/readme/08-web-app/05-journeys-light.jpg)
+
+![The same chart in dark mode, with the insight sentence naming the largest flow and the share of closed cases](.github/readme/08-web-app/06-journeys-dark.jpg)
+
+Counts are an aggregate, which is why the page can show no name and still be useful; before real data it needs a minimum cell size so a rare path cannot point at one person. Tests after this step: 31 in care-coordination (two new classes) and 8 Playwright (one new, with these two screenshots).
+
+Principles applied: aggregate on the server so the browser never holds a row per patient; one owner of the DOM (D3 computes, React renders); colour meaning decided once in the tone registry.
+
+</details>
+
+<details>
 <summary><strong>08. Patient mobile app</strong>: Expo and React Native, offline first, encrypted SQLite, on-device red flags</summary>
 
 `apps/mobile` is the patient's app: Today, Medicine, Readings, Check-in, Tracker and Settings. It is offline first. Every reading is written to a local SQLCipher-encrypted SQLite database first (a 32-byte key generated on the device and kept in the secure store) and queued in an outbox; the outbox flushes oldest first when the network is back, uses the reading's own id as the idempotency key so a retry never records twice, stops at the first network failure, and drops anything the server rejected for good. Each table module opens with its written conflict rule: readings are append only, medicine events are last writer wins by device time, the care plan is server wins. A referral is never shown as confirmed until the clinic confirms it. Signing out wipes the local store.
