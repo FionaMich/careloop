@@ -83,13 +83,16 @@ export interface LocalReading extends RecordReadingRequest {
   syncedAt: string | null;
 }
 
-export type MedicineEventKind = 'Taken' | 'Missed';
+/** Extra means the patient reports taking more than prescribed; it is recorded and always routed to a person. */
+export type MedicineEventKind = 'Taken' | 'Missed' | 'Extra';
 
 export interface MedicineEvent {
   id: string;
   patientId: string;
   medicineId: string;
   kind: MedicineEventKind;
+  /** The scheduled time (HH:mm) this event answers, for fixed schedules; null for as-needed, tapering and extra doses. */
+  slot: string | null;
   /** Device clock at the moment of the tap. Last writer by this timestamp wins. */
   at: string;
 }

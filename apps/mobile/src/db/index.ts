@@ -2,7 +2,7 @@ import { Platform } from 'react-native';
 import type { OutboxStore } from '../sync/queue';
 import { CARE_PLAN_DDL, sqliteCarePlan, type CarePlanTable } from './carePlan';
 import { CHECK_INS_DDL, sqliteCheckIns, type CheckInsTable } from './checkIns';
-import { MEDICINE_EVENTS_DDL, sqliteMedicineEvents, type MedicineEventsTable } from './medicineEvents';
+import { MEDICINE_EVENTS_DDL, MEDICINE_EVENTS_MIGRATE, sqliteMedicineEvents, type MedicineEventsTable } from './medicineEvents';
 import { OUTBOX_DDL, sqliteOutbox } from './outbox';
 import { READINGS_DDL, sqliteReadings, type ReadingsTable } from './readings';
 import type { Sql } from './sql';
@@ -59,6 +59,7 @@ async function openSqlite(): Promise<Db> {
     all: (s, p = []) => db.getAllAsync(s, p),
   };
   for (const ddl of DDL) await sql.run(ddl);
+  await sql.run(MEDICINE_EVENTS_MIGRATE).catch(() => undefined);
   return {
     readings: sqliteReadings(sql),
     medicineEvents: sqliteMedicineEvents(sql),

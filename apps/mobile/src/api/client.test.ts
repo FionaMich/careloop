@@ -17,6 +17,10 @@ describe('signInError', () => {
   it('says the gateway is unreachable only when the request never got an answer', () => {
     expect(signInError(new TypeError('Network request failed'))).toMatch(/^Cannot reach the CareLoop gateway at /);
   });
+  it('reads the browser wordings for the same failure, so the web preview never shows a raw "Failed to fetch"', () => {
+    expect(signInError(new TypeError('Failed to fetch'))).toMatch(/^Cannot reach/);
+    expect(signInError(new TypeError('Load failed'))).toMatch(/^Cannot reach/);
+  });
   it('passes a domain message through', () => {
     expect(signInError(new Error('That is not a patient id.'))).toBe('That is not a patient id.');
   });

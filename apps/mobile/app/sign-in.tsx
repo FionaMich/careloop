@@ -64,7 +64,7 @@ export default function SignIn() {
     <View style={{ flex: 1, backgroundColor: c.paper }}>
       {/* The whole photo width is shown, so the woman by the window stays in frame; the headline sits on the dark wall above her. */}
       <Image source={HERO} contentFit="cover" contentPosition="top" transition={300} style={{ position: 'absolute', top: 0, left: 0, width, height: heroHeight }} accessibilityIgnoresInvertColors />
-      <LinearGradient colors={['rgba(15,19,36,0.25)', 'rgba(15,19,36,0)', c.paper]} locations={[0, 0.3, 1]} style={{ position: 'absolute', top: 0, left: 0, width, height: heroHeight }} />
+      <LinearGradient colors={['rgba(15,19,36,0.3)', 'rgba(15,19,36,0)', c.paper, c.paper]} locations={[0, 0.28, 0.7, 1]} style={{ position: 'absolute', top: 0, left: 0, width, height: heroHeight }} />
       <SafeAreaView style={{ flex: 1 }} edges={['top', 'left', 'right']}>
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
           <ScrollView contentContainerStyle={{ flexGrow: 1, paddingHorizontal: t.space6, paddingBottom: t.space8 }} keyboardShouldPersistTaps="handled">
@@ -80,7 +80,7 @@ export default function SignIn() {
 
             <View style={{ gap: t.space5 }}>
               <View style={{ gap: t.space1 }}>
-                <Text style={{ fontSize: t.typeLgSize, lineHeight: t.typeLgLine, fontWeight: '600', color: c.text }}>Sign in as a synthetic patient</Text>
+                <Text style={{ fontSize: t.typeLgSize, lineHeight: t.typeLgLine, fontWeight: '600', color: c.text }}>Choose who is signing in</Text>
                 <Text style={{ fontSize: t.typeSmSize, lineHeight: t.typeSmLine, color: c.textMuted }}>
                   Medicines, home readings and check-ins, kept on this phone and shared with the care team
                 </Text>

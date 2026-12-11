@@ -1,5 +1,5 @@
 import type { LocalReading, MedicineEvent, ReadingView } from '../domain/types';
-import { applyServerCarePlan, latestEventPerMedicine, mergeReadings } from './conflicts';
+import { applyServerCarePlan, doseKey, latestEventPerDose, mergeReadings } from './conflicts';
 
 const local: LocalReading = {
   id: 'r1', patientId: 'p', kind: 'Glucose', value: 6.1, unit: 'mmol/L', recordedAt: '2026-12-09T08:00:00Z', source: 'Home', syncedAt: null,
@@ -22,17 +22,17 @@ describe('readings are append-only', () => {
 });
 
 describe('medicine events are last-writer-wins by device timestamp', () => {
-  const taken: MedicineEvent = { id: 'e1', patientId: 'p', medicineId: 'm', kind: 'Taken', at: '2026-12-09T08:00:00Z' };
-  const missed: MedicineEvent = { id: 'e2', patientId: 'p', medicineId: 'm', kind: 'Missed', at: '2026-12-09T08:05:00Z' };
+  const taken: MedicineEvent = { id: 'e1', patientId: 'p', medicineId: 'm', kind: 'Taken', slot: '08:00', at: '2026-12-09T08:00:00Z' };
+  const missed: MedicineEvent = { id: 'e2', patientId: 'p', medicineId: 'm', kind: 'Missed', slot: '08:00', at: '2026-12-09T08:05:00Z' };
 
   test('the later tap wins whatever order the events arrive in', () => {
-    expect(latestEventPerMedicine([missed, taken]).get('m')).toBe(missed);
-    expect(latestEventPerMedicine([taken, missed]).get('m')).toBe(missed);
+    expect(latestEventPerDose([missed, taken]).get(doseKey('m', '08:00'))).toBe(missed);
+    expect(latestEventPerDose([taken, missed]).get(doseKey('m', '08:00'))).toBe(missed);
   });
 
   test('an identical timestamp settles deterministically by id', () => {
     const tie = { ...taken, id: 'e0', at: missed.at };
-    expect(latestEventPerMedicine([missed, tie]).get('m')).toBe(missed);
+    expect(latestEventPerDose([missed, tie]).get(doseKey('m', '08:00'))).toBe(missed);
   });
 });
 

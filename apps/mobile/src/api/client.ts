@@ -43,6 +43,7 @@ export function signInError(e: unknown): string {
   const status = /^HTTP (\d{3})/.exec(msg)?.[1];
   if (status && status.startsWith('5')) return `CareLoop is still starting up on the laptop. Try again in a minute (gateway HTTP ${status}).`;
   if (status) return `The gateway refused the request (HTTP ${status}).`;
-  if (msg.includes('Network') || msg === '') return `Cannot reach the CareLoop gateway at ${API_URL}. Check the laptop is on the same Wi-Fi and port 8080 is open.`;
+  // Native fetch says "Network request failed", Chrome "Failed to fetch", Safari "Load failed".
+  if (/network|failed to fetch|load failed/i.test(msg) || msg === '') return `Cannot reach the CareLoop gateway at ${API_URL}. Check the laptop is on the same Wi-Fi and port 8080 is open.`;
   return msg;
 }
