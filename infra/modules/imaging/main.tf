@@ -62,6 +62,20 @@ resource "azurerm_storage_management_policy" "studies" {
   }
 }
 
+# Trained model files (ONNX, sidecars, PatchCore bank) the imaging pods pull at startup; versioned, never deleted by lifecycle.
+resource "azurerm_storage_container" "models" {
+  name                  = "models"
+  storage_account_id    = azurerm_storage_account.this.id
+  container_access_type = "private"
+}
+
+resource "azurerm_role_assignment" "models_reader" {
+  for_each             = var.reader_principal_ids
+  scope                = azurerm_storage_container.models.id
+  role_definition_name = "Storage Blob Data Reader"
+  principal_id         = each.value
+}
+
 resource "azurerm_role_assignment" "studies_reader" {
   for_each             = var.reader_principal_ids
   scope                = azurerm_storage_container.studies.id
@@ -86,6 +100,7 @@ resource "azurerm_machine_learning_workspace" "this" {
 
 output "storage_account_name" { value = azurerm_storage_account.this.name }
 output "studies_container_url" { value = "${azurerm_storage_account.this.primary_blob_endpoint}studies" }
+output "models_container_url" { value = "${azurerm_storage_account.this.primary_blob_endpoint}models" }
 output "ml_workspace_name" { value = azurerm_machine_learning_workspace.this.name }
 output "mlflow_tracking_uri" {
   value = "azureml://${var.location}.api.azureml.ms/mlflow/v1.0${azurerm_machine_learning_workspace.this.id}"
