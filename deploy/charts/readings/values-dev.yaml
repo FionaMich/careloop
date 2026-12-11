@@ -1,8 +1,17 @@
 image:
   repository: crcareloopdevcus8a56.azurecr.io/careloop/readings
   tag: 24547fb107d8
-# One small node in dev: one replica per service.
+# One small node in dev: one replica per service, and KEDA lets readings grow to three on CPU during a load run.
 replicaCount: 1
+keda:
+  enabled: true
+  minReplicas: 1
+  maxReplicas: 3
+  cpu:
+    enabled: true
+    utilization: "60"
+  prometheus:
+    enabled: false
 # Nothing secret is needed: Postgres and Service Bus both accept the pod's workload identity token.
 existingSecret: ""
 workloadIdentity:

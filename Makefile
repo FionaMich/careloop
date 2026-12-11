@@ -82,8 +82,14 @@ screenshots: test-e2e ## Capture README screenshots from the end-to-end tests (w
 chain chain-bench: ## Fabric network (CareLoop v4, after the MVP)
 	@echo "after the MVP"; exit 0
 
-deploy destroy: ## Demo environment in Azure with Terraform (day 3)
-	@echo "day 3"; exit 0
+deploy: ## Run the deploy workflow by hand (Terraform apply, signed images, tags to deploy/); approve the production gate on GitHub
+	gh workflow run deploy.yml --ref main
+	@sleep 5; gh run list --workflow deploy.yml --limit 1
+
+destroy: ## Remove the dev demo environment through the destroy workflow (asks for the confirm phrase, then the production gate)
+	@read -rp "Type destroy-dev to remove every dev resource in Azure: " c && [ "$$c" = "destroy-dev" ] || { echo "cancelled"; exit 1; }
+	gh workflow run destroy.yml --ref main -f confirm=destroy-dev
+	@sleep 5; gh run list --workflow destroy.yml --limit 1
 
 mobile: ## Start the patient app with Expo (set EXPO_PUBLIC_API_URL to the gateway, default http://localhost:8080)
 	cd apps/mobile && npx expo start

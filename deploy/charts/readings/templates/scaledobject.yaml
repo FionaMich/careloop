@@ -14,11 +14,19 @@ spec:
   minReplicaCount: {{ .Values.keda.minReplicas }}
   maxReplicaCount: {{ .Values.keda.maxReplicas }}
   triggers:
+    {{- if .Values.keda.cpu.enabled }}
+    - type: cpu
+      metricType: Utilization
+      metadata:
+        value: {{ .Values.keda.cpu.utilization | quote }}
+    {{- end }}
+    {{- if .Values.keda.prometheus.enabled }}
     - type: prometheus
       metadata:
         serverAddress: {{ .Values.keda.prometheus.serverAddress }}
         query: sum(rate(http_server_request_duration_seconds_count{service_name="{{ .Chart.Name }}"}[1m]))
         threshold: {{ .Values.keda.prometheus.requestsPerSecondPerReplica | quote }}
+    {{- end }}
     {{- if .Values.keda.rabbitmq.enabled }}
     - type: rabbitmq
       metadata:

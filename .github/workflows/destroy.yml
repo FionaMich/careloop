@@ -1,0 +1,55 @@
+name: destroy
+
+# Removes the dev demo environment: Terraform destroy with the same OIDC identity the deploy
+# workflow uses, behind the same `production` gate, so a demo window ends with one approved
+# click and no cloud key ever leaves GitHub. `make destroy` starts it; `make deploy` is the
+# deploy workflow run by hand.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: Type destroy-dev to remove every resource in the dev environment
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  TF_IN_AUTOMATION: "true"
+  TF_VAR_subscription_id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+  TF_VAR_tenant_id: ${{ vars.AZURE_TENANT_ID }}
+  TF_VAR_admin_object_id: ${{ vars.ADMIN_OBJECT_ID }}
+  TF_VAR_admin_principal_name: ${{ vars.ADMIN_PRINCIPAL_NAME }}
+  TF_VAR_budget_email: ${{ vars.BUDGET_EMAIL }}
+
+jobs:
+  destroy:
+    if: github.event.inputs.confirm == 'destroy-dev' && vars.AZURE_CLIENT_ID_DEPLOY != ''
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID_DEPLOY }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4
+        with:
+          terraform_wrapper: false
+      - name: Terraform destroy
+        working-directory: infra
+        run: |
+          terraform init -input=false \
+            -backend-config="resource_group_name=${{ vars.TFSTATE_RESOURCE_GROUP }}" \
+            -backend-config="storage_account_name=${{ vars.TFSTATE_STORAGE_ACCOUNT }}" \
+            -backend-config="container_name=${{ vars.TFSTATE_CONTAINER }}" \
+            -backend-config="key=careloop/dev.tfstate"
+          terraform destroy -input=false -auto-approve -var-file=environments/dev.tfvars

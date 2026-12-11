@@ -47,7 +47,13 @@ keda:
   enabled: false
   minReplicas: 1
   maxReplicas: 10
+  # CPU trigger needs nothing but metrics-server, so it is the one dev uses; the Prometheus trigger on request
+  # rate is the production shape and waits for a Prometheus in the cluster.
+  cpu:
+    enabled: false
+    utilization: "60"
   prometheus:
+    enabled: true
     serverAddress: http://prometheus-server.monitoring:80
     requestsPerSecondPerReplica: "50"
   # Adds a second trigger on the backlog of readings' RabbitMQ queue. The AMQP URI comes from the same Key Vault
