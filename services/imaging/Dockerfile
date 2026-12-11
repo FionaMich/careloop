@@ -30,4 +30,5 @@ ENV PATH=/app/.venv/bin:$PATH PYTHONUNBUFFERED=1 IMAGING_MODELS_DIR=/models
 USER 10001
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=5s --start-period=40s --retries=5 CMD curl -fsS http://localhost:8080/health/live || exit 1
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080", "--proxy-headers", "--no-server-header"]
+# python -m, not the uvicorn launcher: the venv was built under /src, so launcher shebangs point at a path that does not exist here.
+CMD ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080", "--proxy-headers", "--no-server-header"]
