@@ -4,7 +4,7 @@ SHELL := /bin/bash
 DOTNET ?= $(shell command -v dotnet 2>/dev/null || echo $(HOME)/.dotnet/dotnet)
 COMPOSE := docker compose
 
-.PHONY: help lab-test lab-data imaging-test imaging-models-push imaging-key load-imaging interview ollama-pull power-schema power-sync power-export power-pcf new-service test-template up down seed test test-edge test-e2e test-contract eval chaos load load-aks assistant-key cluster-up screenshots chain chain-bench deploy destroy test-all build mobile test-mobile video
+.PHONY: help lab-test lab-data imaging-test imaging-models-push imaging-key load-imaging interview ollama-pull power-schema power-sync power-export power-pcf new-service test-template up down seed test test-edge test-e2e test-contract eval chaos load load-aks assistant-key cluster-up screenshots chain chain-bench deploy destroy test-all build mobile test-mobile
 
 help: ## List commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -147,10 +147,3 @@ lab-test: ## Imaging Lab unit and edge-case tests (labs/imaging, uv, CPU only, n
 
 lab-data: ## Download the public chest X-ray sets (licences in labs/imaging/data/LICENCES.md) and build the manifest
 	cd labs/imaging && .venv/bin/imaging-lab download && .venv/bin/imaging-lab manifest
-
-## Demo video: voice the scenes with Fiona's ElevenLabs voice, time the words, render with Remotion (video/README.md)
-video: DEMO ?= demo-2026-12-11
-video:
-	cd video && .venv/bin/python scripts/tts.py $(DEMO) long_form && .venv/bin/python scripts/normalise.py $(DEMO) \
-	  && .venv/bin/python scripts/transcribe.py $(DEMO) && .venv/bin/python scripts/timeline.py $(DEMO) \
-	  && cd remotion && npm run render -- ../out/careloop-$(DEMO).mp4

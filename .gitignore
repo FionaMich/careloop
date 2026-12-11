@@ -21,6 +21,3 @@ apps/web/dist/
 apps/web/test-results/
 apps/web/playwright-report/
 
-# Demo videos: voice audio and renders are rebuilt from video/<demo>/script.md; the mp4 lives on the GitHub release
-video/*/audio/
-video/out/
