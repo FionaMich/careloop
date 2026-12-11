@@ -19,6 +19,7 @@ export function App() {
         </NavLink>
         <nav aria-label="Primary">
           <NavLink to="/worklist">Worklist</NavLink>
+          <NavLink to="/journeys">Patient journeys</NavLink>
         </nav>
         <div className="topbar-right">
           <span className="synthetic" title="Every record on this screen is synthetic">Synthetic data</span>
