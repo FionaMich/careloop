@@ -4,7 +4,7 @@ SHELL := /bin/bash
 DOTNET ?= $(shell command -v dotnet 2>/dev/null || echo $(HOME)/.dotnet/dotnet)
 COMPOSE := docker compose
 
-.PHONY: help ollama-pull power-schema power-sync power-export power-pcf new-service test-template up down seed test test-edge test-e2e test-contract eval chaos load load-aks assistant-key cluster-up screenshots chain chain-bench deploy destroy test-all build mobile test-mobile
+.PHONY: help interview ollama-pull power-schema power-sync power-export power-pcf new-service test-template up down seed test test-edge test-e2e test-contract eval chaos load load-aks assistant-key cluster-up screenshots chain chain-bench deploy destroy test-all build mobile test-mobile
 
 help: ## List commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -54,6 +54,9 @@ chaos: ## Fault injection with Toxiproxy
 
 LOAD_BASE_URL ?= http://readings:8080
 KEY_VAULT ?= kv-careloop-dev-8a56
+interview: ## Print the interview questions with the file that answers each (docs/interview/, kept outside the repository)
+	@[ -d docs/interview ] && sed -n '/^| Question/,$$p' docs/interview/README.md || echo "docs/interview is not present in this checkout"
+
 load: ## k6 on the busiest path, readings ingest, straight at the service (the gateway limits one client to 100 requests a minute); stack must be up; results in artifacts/load/
 	mkdir -p artifacts/load
 	docker run --rm --network careloop_default -u $$(id -u) \
