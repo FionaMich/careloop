@@ -7,4 +7,4 @@ ingress:
     cert-manager.io/cluster-issuer: letsencrypt
 image:
   repository: crcareloopdevcus8a56.azurecr.io/careloop/gateway
-  tag: 0d5df7d5bea8
+  tag: 2ff73a31e97b
