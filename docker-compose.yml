@@ -289,6 +289,8 @@ services:
     restart: on-failure  # a service that starts while Postgres is still recovering exits on 57P03; this retries it
     image: careloop/imaging:local
     command: ["python", "-m", "app.worker"]
+    healthcheck:
+      disable: true  # the image's HEALTHCHECK curls the API on :8080; the worker serves no HTTP
     environment: *imaging-env
     volumes:
       - ./labs/imaging/models:/models:ro

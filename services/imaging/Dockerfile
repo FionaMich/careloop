@@ -20,7 +20,7 @@ FROM python:3.12-slim-bookworm
 RUN apt-get update && apt-get upgrade -y --no-install-recommends && apt-get install -y --no-install-recommends libglib2.0-0 curl \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd -g 10001 app && useradd -u 10001 -g app -M -s /usr/sbin/nologin app \
-    && mkdir -p /models /data && chown -R app:app /models /data
+    && mkdir -p /models /data/studies && chown -R app:app /models /data
 WORKDIR /app
 COPY --from=build --chown=app:app /src/services/imaging/.venv /app/.venv
 COPY --from=build --chown=app:app /src/services/imaging/app /app/app

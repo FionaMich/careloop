@@ -119,13 +119,24 @@ class ServiceBusQueue:
 
 
 async def _until(it: AsyncIterator, stop: asyncio.Event):
-    while not stop.is_set():
-        try:
-            yield await asyncio.wait_for(it.__anext__(), timeout=1.0)
-        except TimeoutError:
-            continue
-        except StopAsyncIteration:
-            return
+    # Never cancel a pending __anext__: aio-pika closes its iterator on cancellation, which ended the worker after
+    # its first idle second. Race the one pending read against the stop event instead.
+    stopped = asyncio.ensure_future(stop.wait())
+    try:
+        while not stop.is_set():
+            nxt = asyncio.ensure_future(it.__anext__())
+            await asyncio.wait({nxt, stopped}, return_when=asyncio.FIRST_COMPLETED)
+            if not nxt.done():
+                nxt.cancel()
+                return
+            try:
+                yield nxt.result()
+            except StopAsyncIteration:
+                if stop.is_set():
+                    return
+                raise RuntimeError("queue consumer closed while the worker was running") from None
+    finally:
+        stopped.cancel()
 
 
 def make_queue() -> Queue:
