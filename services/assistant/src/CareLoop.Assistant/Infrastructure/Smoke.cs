@@ -3,6 +3,9 @@ using CareLoop.Assistant.Models;
 using CareLoop.Assistant.Retrieval;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
+using OpenTelemetry;
+using OpenTelemetry.Resources;
+using OpenTelemetry.Trace;
 
 namespace CareLoop.Assistant.Infrastructure;
 
@@ -61,6 +64,10 @@ public static class Smoke
 
         var pipeline = new RetrievalPipeline(stages, gateway, new CorrectiveOptions(), NullLogger<RetrievalPipeline>.Instance);
         var engine = new AnswerEngine(gateway, pipeline, options);
+        // Same spans as the service, so a smoke turn shows up in LangSmith when LANGSMITH_API_KEY is set.
+        using var tracing = AssistantServices.LangSmithExporter(config) is { } langSmith
+            ? Sdk.CreateTracerProviderBuilder().ConfigureResource(r => r.AddService("careloop-assistant-smoke")).AddSource(AssistantTelemetry.SourceName).AddOtlpExporter(langSmith).Build()
+            : null;
         Turn turn;
         try
         {
