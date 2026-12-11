@@ -171,8 +171,11 @@ jobs:
         run: |
           docker push "${{ steps.registry.outputs.image }}"
           ref=$(docker inspect --format '{{index .RepoDigests 0}}' "${{ steps.registry.outputs.image }}")
-          cosign sign --yes "$ref"
-          cosign attest --yes --type spdxjson --predicate sbom.spdx.json "$ref"
+          # Sigstore's transparency log answers 500 now and then (11 December 2026, three runs in a row); the
+          # signature is useless without its log entry, so wait and try again rather than fail the image.
+          sign() { for attempt in 1 2 3 4 5 6; do "$@" && return 0; echo "attempt $attempt failed; retrying in 30 s"; sleep 30; done; return 1; }
+          sign cosign sign --yes "$ref"
+          sign cosign attest --yes --type spdxjson --predicate sbom.spdx.json "$ref"
 
   tags:
     needs: [changes, build]
