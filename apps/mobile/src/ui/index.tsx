@@ -292,3 +292,6 @@ export const fmtIn = (at: Date, now = new Date()) => {
 };
 export const showValue = (r: { kind: string; systolic?: number | null; diastolic?: number | null; value?: number | null }) =>
   r.kind === 'BloodPressure' ? `${r.systolic}/${r.diastolic}` : String(r.value);
+
+// react-native-web paints a Switch's "on" thumb teal unless given activeThumbColor, a prop the native typings lack.
+export const WEB_THUMB = { activeThumbColor: '#FFFFFF' } as object;

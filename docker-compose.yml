@@ -276,6 +276,16 @@ services:
       care-record:
         condition: service_healthy
 
+  # Runs after `seed`: alerts open only for patients whose enrolment event readings has already received.
+  seed-readings:
+    image: careloop/readings:local
+    profiles: [seed]
+    command: ["--seed"]
+    environment: *readings-env
+    depends_on:
+      readings:
+        condition: service_healthy
+
 volumes:
   imaging-studies:
   postgres-data:

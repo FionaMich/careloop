@@ -10,7 +10,7 @@ import { CARE_TEAM_PHONE, CARE_TEAM_PHONE_LABEL } from '../src/domain/missedDose
 import type { PatientResponse } from '../src/domain/types';
 import { disableReminders, enableReminders, remindersOn, remindersSupported } from '../src/reminders';
 import { tokens as t, useTheme } from '../src/theme';
-import { Body, Button, Card, Divider, Glyph, Pill, Row, SectionTitle, Small, tap } from '../src/ui';
+import { Body, Button, Card, Divider, Glyph, Pill, Row, SectionTitle, Small, tap, WEB_THUMB } from '../src/ui';
 
 const PROGRAMME: Record<PatientResponse['enrolments'][number]['programme'], string> = { Hypertension: 'Hypertension', Diabetes: 'Diabetes', HeartFailure: 'Heart failure' };
 
@@ -93,7 +93,7 @@ export default function Profile() {
               <Body style={{ fontWeight: '700' }}>Dose reminders</Body>
               <Small>{remindersSupported ? 'A reminder at each scheduled dose time. It never names your medicine, so your lock screen stays private.' : 'Reminders work in the phone app, not in the web preview.'}</Small>
             </View>
-            {remindersSupported ? <Switch accessibilityLabel="Dose reminders" value={reminders} onValueChange={toggleReminders} trackColor={{ true: c.accent, false: c.lineStrong }} thumbColor="#FFFFFF" testID="reminders" /> : null}
+            {remindersSupported ? <Switch accessibilityLabel="Dose reminders" value={reminders} onValueChange={toggleReminders} trackColor={{ true: c.accent, false: c.lineStrong }} thumbColor="#FFFFFF" {...WEB_THUMB} testID="reminders" /> : null}
           </Row>
           {reminderNote ? <Small>{reminderNote}</Small> : null}
         </Card>

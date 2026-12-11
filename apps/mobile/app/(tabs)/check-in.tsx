@@ -6,7 +6,7 @@ import type { CheckIn } from '../../src/domain/types';
 import { tokens as t, useTheme } from '../../src/theme';
 import { success } from '../../src/ui/haptics';
 import { ProfileButton } from '../../src/ui/ProfileButton';
-import { Body, Button, Card, Divider, Empty, Field, Glyph, Pill, Row, Screen, SectionTitle, Small, fmtDate, fmtLongDate, fmtTime, tap } from '../../src/ui';
+import { Body, Button, Card, Divider, Empty, Field, Glyph, Pill, Row, Screen, SectionTitle, Small, fmtDate, fmtLongDate, fmtTime, tap, WEB_THUMB } from '../../src/ui';
 
 const FEELINGS: { value: CheckIn['feeling']; label: string; icon: LucideIcon }[] = [
   { value: 'Better', label: 'Better', icon: Smile },
@@ -52,7 +52,7 @@ export default function CheckInScreen() {
         <Body style={{ fontWeight: '600' }}>{label}</Body>
         {hint ? <Small>{hint}</Small> : null}
       </View>
-      <Switch accessibilityLabel={label} value={value} onValueChange={(v) => { tap(); onChange(v); }} trackColor={{ true: c.accent, false: c.lineStrong }} thumbColor="#FFFFFF" ios_backgroundColor={c.lineStrong} />
+      <Switch accessibilityLabel={label} value={value} onValueChange={(v) => { tap(); onChange(v); }} trackColor={{ true: c.accent, false: c.lineStrong }} thumbColor="#FFFFFF" {...WEB_THUMB} ios_backgroundColor={c.lineStrong} />
     </Row>
   );
 

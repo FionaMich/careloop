@@ -28,6 +28,7 @@ build: ## Build every .NET project
 
 seed: ## Deterministic synthetic personas and canary records (stack must be up)
 	$(COMPOSE) run --rm seed
+	$(COMPOSE) run --rm seed-readings
 
 test: ## Unit and integration tests (Testcontainers starts real Postgres and RabbitMQ)
 	$(DOTNET) test --solution CareLoop.sln --report-xunit-trx --results-directory artifacts/tests
