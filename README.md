@@ -543,6 +543,12 @@ Principles applied: build the staff app the way the services are built, from cod
 
 `main` is protected: pull requests only, required checks, one approving review. One branch and one pull request per ticket, named `<issue>-<slug>`, with test results and screenshots in the description. Each phase ends with a tag and a `demo-YYYY-MM-DD` release carrying the demo video.
 
+### Demo video: CareLoop v1 (11 December 2026)
+
+[![Three-minute CareLoop v1 demo: the patient app, Argo CD on AKS, the clinician web app and patient journeys, Power Apps, the assistant pipeline, LangSmith and Application Insights, and the KEDA load result](.github/readme/12b-aks-deploy/09-demo-video.jpg)](https://github.com/FionaMich/careloop/releases/download/demo-2026-12-11/careloop-v1-demo-2026-12-11.mp4)
+
+Release [`demo-2026-12-11`](https://github.com/FionaMich/careloop/releases/tag/demo-2026-12-11). Three minutes, 1920 by 1080, narrated. Every frame is a screenshot from this README or live `kubectl` output from the dev cluster; synthetic data only, no keys, no real names. The video is built from code rather than screen-recorded: a Remotion composition reads a scene script, each scene's narration is voiced and word-timed, and the render is reproducible, so the next phase's video is a script change and a render.
+
 ## Licence
 
 MIT. See [LICENSE](LICENSE).
