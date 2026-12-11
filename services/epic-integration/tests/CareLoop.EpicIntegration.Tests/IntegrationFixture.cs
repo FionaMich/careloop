@@ -62,6 +62,13 @@ public sealed class IntegrationFixture : IAsyncLifetime
     /// <summary>The recorded Epic sandbox, shared by every test; tests keep apart by using their own Epic patient ids.</summary>
     public FakeEpic Epic { get; } = new();
 
+    public const string CdsBaseUrl = "https://careloop.synthetic.test";
+
+    /// <summary>The EHR's CDS Hooks signing key; its JWKS is served by the fake Epic server.</summary>
+    public SigningKey CdsKey { get; } = SigningKey.Create();
+
+    public string CdsJwksUrl => $"{Epic.Server.Url}/cds-jwks.json";
+
     public WebApplicationFactory<Program> App => factory ?? throw new InvalidOperationException("Fixture not started");
 
     public string AppConnectionString => ConnectionString($"{Database}_app_rw", AppPassword);
@@ -85,6 +92,8 @@ public sealed class IntegrationFixture : IAsyncLifetime
         }
 
         var exchange = "careloop.epic-integration";
+        Epic.Server.Given(WireMock.RequestBuilders.Request.Create().WithPath("/cds-jwks.json").UsingGet())
+            .RespondWith(WireMock.ResponseBuilders.Response.Create().WithHeader("Content-Type", "application/json").WithBody(CdsKey.Jwks()));
         factory = new WebApplicationFactory<Program>().WithWebHostBuilder(web =>
         {
             web.UseSetting("ConnectionStrings:Database", AppConnectionString);
@@ -95,6 +104,11 @@ public sealed class IntegrationFixture : IAsyncLifetime
             web.UseSetting("Epic:RedirectUri", "http://localhost:5173/smart/callback");
             web.UseSetting("Epic:RetryDelay", "00:00:00.050");
             web.UseSetting("Epic:Polling:Enabled", "false");
+            web.UseSetting("CdsHooks:PublicBaseUrl", CdsBaseUrl);
+            web.UseSetting("CdsHooks:TrustedClients:0:Issuer", CdsJwtValidatorTests.Issuer);
+            web.UseSetting("CdsHooks:TrustedClients:0:JwksUrl", CdsJwksUrl);
+            web.UseSetting("CdsHooks:AllowedFhirServers:0", Epic.Issuer);
+            web.UseSetting("CdsHooks:SmartLaunchUrl", "http://localhost:5173/launch");
             web.ConfigureServices(services =>
             {
                 services.ConfigureOpenTelemetryLoggerProvider(logs =>

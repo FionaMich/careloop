@@ -1,4 +1,5 @@
 using CareLoop.EpicIntegration.Api;
+using CareLoop.EpicIntegration.Domain;
 using CareLoop.EpicIntegration.Infrastructure;
 using CareLoop.Platform;
 using Microsoft.AspNetCore.DataProtection;
@@ -36,8 +37,30 @@ builder.Services.AddHttpClient("epic").AddStandardResilienceHandler(resilience =
 builder.Services.AddHttpClient<EpicFhirClient>("epic");
 builder.Services.AddHttpClient<SmartClient>("epic");
 
+// CDS Hooks: the EHR's JWT is checked against its allow-listed JWKS; Hermes answers SNOMED CT subsumption when configured.
+builder.Services.AddOptions<CdsHooksOptions>().BindConfiguration("CdsHooks");
+builder.Services.AddSingleton<CdsJwtValidator>();
+builder.Services.AddHttpClient(CdsJwtValidator.HttpClientName, http => http.Timeout = TimeSpan.FromSeconds(5));
+var hermesUrl = builder.Configuration["CdsHooks:HermesUrl"];
+if (string.IsNullOrEmpty(hermesUrl))
+{
+    builder.Services.AddSingleton<ITerminology, NoTerminology>();
+}
+else
+{
+    // A card is shown while the chart opens, so a slow terminology server is skipped rather than waited for.
+    builder.Services.AddHttpClient<ITerminology, HermesTerminology>(http => http.BaseAddress = new Uri(hermesUrl.TrimEnd('/') + "/"))
+        .AddStandardResilienceHandler(r =>
+        {
+            r.AttemptTimeout.Timeout = TimeSpan.FromSeconds(1);
+            r.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(3);
+            r.Retry.MaxRetryAttempts = 1;
+        });
+}
+
 var app = builder.Build();
 app.MapCareLoopDefaults().MapEpicIntegrationApi();
+app.MapCdsHooks();
 
 await app.RunAsync();
 return 0;
