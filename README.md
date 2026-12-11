@@ -604,6 +604,12 @@ The gate the service runs is the quality rules followed by PatchCore, and either
 
 Release [`demo-2026-12-11`](https://github.com/FionaMich/careloop/releases/tag/demo-2026-12-11). Three minutes, 1920 by 1080, narrated. Every frame is a screenshot from this README or live `kubectl` output from the dev cluster; synthetic data only, no keys, no real names. The video is built from code rather than screen-recorded: a Remotion composition reads a scene script, each scene's narration is voiced and word-timed, and the render is reproducible, so the next phase's video is a script change and a render.
 
+### Demo video: CareLoop v2 Imaging Lab (11 December 2026)
+
+[![Three-minute Imaging Lab demo: quality rules, the PatchCore safety gate, the classifier and lung U-Net with their measured results, and a real upload on AKS that the gate routes to a person](.github/readme/13-imaging-lab/07-demo-video.jpg)](https://github.com/FionaMich/careloop/releases/download/demo-2026-12-11-imaging/careloop-v2-imaging-demo-2026-12-11.mp4)
+
+Release [`demo-2026-12-11-imaging`](https://github.com/FionaMich/careloop/releases/tag/demo-2026-12-11-imaging). Three minutes, narrated. Every number comes from `labs/imaging/results/`, and the sensitivity of 0.87 is shown as a miss against its 0.90 target rather than rounded up. The service scene is a real upload to the imaging service on AKS: the synthetic film passes the quality rules, the gate scores it 47.95 against a threshold of 33.63, the classifier never runs, and the result still names each model and the hash of its weights.
+
 ### Demo video: the patient app (11 December 2026)
 
 [![Ninety-second patient app demo: Ruth marks a dose, a missed warfarin dose goes to her care team, label-based missed-dose help for furosemide with its source, a reading synced, a check-in sent, the case tracker and sign-out](.github/readme/08-mobile-app/07-demo-video.jpg)](https://github.com/FionaMich/careloop/releases/download/demo-2026-12-11-app/careloop-app-demo-2026-12-11.mp4)
