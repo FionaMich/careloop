@@ -34,7 +34,8 @@ public static class ReviewApi
 
         if (patient.DeceasedAt is not null)
         {
-            return TypedResults.Problem("This patient has died; new reviews are not recorded.", statusCode: StatusCodes.Status409Conflict);
+            // EC-OEHR-002: the platform turns this into the same 409 "patient-deceased" problem as enrolments and medicines.
+            throw new CareLoop.Platform.DomainRuleViolation("patient-deceased", "The patient is recorded as deceased; new reviews are not recorded.");
         }
 
         using var scope = logger.BeginPatientScope(id);
