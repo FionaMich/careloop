@@ -46,3 +46,27 @@ resource "azurerm_role_assignment" "admin_key_vault" {
   role_definition_name = "Key Vault Secrets Officer"
   principal_id         = var.admin_object_id
 }
+
+# The OpenTelemetry collector reads the Application Insights connection string from Key Vault with its own
+# identity, so the exporter's secret never sits in Git or in a plain Kubernetes Secret written by hand.
+resource "azurerm_user_assigned_identity" "collector" {
+  name                = "id-otel-collector-${local.base}"
+  location            = var.location
+  resource_group_name = azurerm_resource_group.this.name
+  tags                = local.tags
+}
+
+resource "azurerm_federated_identity_credential" "collector" {
+  name                = "aks-otel-collector"
+  resource_group_name = azurerm_resource_group.this.name
+  parent_id           = azurerm_user_assigned_identity.collector.id
+  issuer              = module.aks.oidc_issuer_url
+  subject             = "system:serviceaccount:observability:otel-collector"
+  audience            = ["api://AzureADTokenExchange"]
+}
+
+resource "azurerm_role_assignment" "collector_key_vault" {
+  scope                = module.keyvault.id
+  role_definition_name = "Key Vault Secrets User"
+  principal_id         = azurerm_user_assigned_identity.collector.principal_id
+}
