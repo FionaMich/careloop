@@ -18,6 +18,8 @@ const files = {
   '../android-icon-foreground.png': [scaled(PAPER, CORAL, null), 1024],
   '../android-icon-background.png': [`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><rect width="1024" height="1024" fill="${INK}"/></svg>`, 1024],
   '../android-icon-monochrome.png': [scaled('#FFFFFF', '#FFFFFF', null), 1024],
+  // In-app tile for the loading and sign-in screens (Expo Go always shows its own launcher icon).
+  'mark-tile.png': [svg.replace('<rect width="1024" height="1024"', '<rect width="1024" height="1024" rx="224"'), 288],
   '../favicon.png': [svg.replace('<rect width="1024" height="1024"', '<rect width="1024" height="1024" rx="200"'), 64],
   '../../../../.github/readme/brand/careloop-mark.png': [svg.replace('<rect width="1024" height="1024"', '<rect width="1024" height="1024" rx="224"'), 512],
 };

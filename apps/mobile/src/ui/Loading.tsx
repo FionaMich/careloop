@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { useEffect, useRef } from 'react';
 import { Animated, Easing, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -36,12 +37,18 @@ export function Loading({ line = 'Opening your care plan on this phone.' }: { li
   );
 }
 
-/** "CareLoop" in ink with the coral full stop: the one mark shared by the app, the web worklist and the video. */
+const MARK = require('../../assets/brand/mark-tile.png');
+
+/** The loop mark (assets/brand/mark.svg) beside "CareLoop" in ink with the coral full stop, shared by the app, the web worklist and the video. */
 export function Wordmark({ size = 40, color }: { size?: number; color?: string }) {
   const { c } = useTheme();
+  const tile = Math.round(size * 1.15);
   return (
-    <Text style={{ fontSize: size, lineHeight: size * 1.1, fontWeight: '800', letterSpacing: -size * 0.03, color: color ?? c.primary }} accessibilityRole="header">
-      CareLoop<Text style={{ color: c.accent }}>.</Text>
-    </Text>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: Math.round(size * 0.3) }} accessibilityRole="header" accessibilityLabel="CareLoop">
+      <Image source={MARK} style={{ width: tile, height: tile, borderRadius: Math.round(tile * 0.22) }} />
+      <Text style={{ fontSize: size, lineHeight: size * 1.1, fontWeight: '800', letterSpacing: -size * 0.03, color: color ?? c.primary }}>
+        CareLoop<Text style={{ color: c.accent }}>.</Text>
+      </Text>
+    </View>
   );
 }

@@ -152,7 +152,7 @@ export function Empty({ children }: { children: ReactNode }) {
 }
 
 const styles = StyleSheet.create({
-  label: { fontSize: t.typeXsSize, lineHeight: t.typeXsLine, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase' },
+  label: { fontSize: t.typeSmSize, lineHeight: t.typeSmLine, fontWeight: '500' },
 });
 
 export const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
