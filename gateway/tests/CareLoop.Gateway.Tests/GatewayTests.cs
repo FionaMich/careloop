@@ -194,4 +194,17 @@ public class GatewayTests
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Token());
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/care-record/x")).StatusCode);
     }
+
+    [Fact]
+    public async Task Cds_hooks_pass_the_gateway_without_an_entra_token_because_epic_integration_checks_the_ehr_jwt()
+    {
+        await using var up = await FakeUpstream.StartAsync();
+        var s = GatewayFactory.Clusters("http://127.0.0.1:1");
+        s["ReverseProxy:Clusters:epic-integration:Destinations:primary:Address"] = up.Address;
+        s["Gateway:Auth:Enabled"] = "true";
+        await using var f = new GatewayFactory(s);
+
+        Assert.Equal(HttpStatusCode.OK, (await f.CreateClient().GetAsync("/cds-services", TestContext.Current.CancellationToken)).StatusCode);
+        Assert.Equal("/cds-services", up.Paths.Single());
+    }
 }

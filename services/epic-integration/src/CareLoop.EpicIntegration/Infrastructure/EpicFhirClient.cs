@@ -24,7 +24,7 @@ public sealed class EpicReadException(string reason) : Exception($"Epic read fai
 /// </summary>
 public sealed class EpicFhirClient(HttpClient http)
 {
-    private static readonly JsonSerializerOptions Fhir = new JsonSerializerOptions().ForFhir(ModelInfo.ModelInspector).UsingMode(DeserializationMode.Ostrich);
+    internal static readonly JsonSerializerOptions FhirJson = new JsonSerializerOptions().ForFhir(ModelInfo.ModelInspector).UsingMode(DeserializationMode.Ostrich);
 
     public async Task<T> ReadAsync<T>(Uri baseUrl, string accessToken, string relativePath, CancellationToken cancellationToken)
         where T : Resource
@@ -63,7 +63,7 @@ public sealed class EpicFhirClient(HttpClient http)
             var json = await response.Content.ReadAsStringAsync(cancellationToken);
             try
             {
-                return JsonSerializer.Deserialize<T>(json, Fhir) ?? throw new EpicReadException($"empty {typeof(T).Name}");
+                return JsonSerializer.Deserialize<T>(json, FhirJson) ?? throw new EpicReadException($"empty {typeof(T).Name}");
             }
             catch (JsonException e)
             {
