@@ -114,6 +114,7 @@ services:
       - "4318:4318"
 
   care-record:
+    restart: on-failure  # a service that starts while Postgres is still recovering exits on 57P03; this retries it
     build:
       context: .
       dockerfile: services/care-record/Dockerfile
@@ -130,6 +131,7 @@ services:
         condition: service_started
 
   epic-integration:
+    restart: on-failure  # a service that starts while Postgres is still recovering exits on 57P03; this retries it
     build:
       context: .
       dockerfile: services/epic-integration/Dockerfile
@@ -139,6 +141,7 @@ services:
       - "8094:8080"
 
   assistant:
+    restart: on-failure  # a service that starts while Postgres is still recovering exits on 57P03; this retries it
     build:
       context: .
       dockerfile: services/assistant/Dockerfile
@@ -180,6 +183,7 @@ services:
       - ollama-data:/root/.ollama
 
   readings:
+    restart: on-failure  # a service that starts while Postgres is still recovering exits on 57P03; this retries it
     build:
       context: .
       dockerfile: services/readings/Dockerfile
@@ -196,6 +200,7 @@ services:
         condition: service_started
 
   care-coordination:
+    restart: on-failure  # a service that starts while Postgres is still recovering exits on 57P03; this retries it
     build:
       context: .
       dockerfile: services/care-coordination/Dockerfile
@@ -212,6 +217,7 @@ services:
         condition: service_started
 
   imaging:
+    restart: on-failure  # a service that starts while Postgres is still recovering exits on 57P03; this retries it
     build:
       context: .
       dockerfile: services/imaging/Dockerfile
@@ -231,6 +237,7 @@ services:
         condition: service_started
 
   imaging-worker:
+    restart: on-failure  # a service that starts while Postgres is still recovering exits on 57P03; this retries it
     image: careloop/imaging:local
     command: ["python", "-m", "app.worker"]
     environment: *imaging-env
@@ -242,6 +249,7 @@ services:
         condition: service_started
 
   gateway:
+    restart: on-failure  # a service that starts while Postgres is still recovering exits on 57P03; this retries it
     build:
       context: .
       dockerfile: gateway/Dockerfile

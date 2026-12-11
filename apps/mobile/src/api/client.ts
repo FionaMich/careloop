@@ -36,3 +36,13 @@ export const api = {
   readings: (id: string) => request<ReadingView[]>(PATHS.readings(id)),
   alerts: (id: string) => request<AlertView[]>(PATHS.alerts(id)),
 };
+
+/** A failed fetch means the phone never reached the gateway; an HTTP status means it did and a service behind it answered. */
+export function signInError(e: unknown): string {
+  const msg = e instanceof Error ? e.message : '';
+  const status = /^HTTP (\d{3})/.exec(msg)?.[1];
+  if (status && status.startsWith('5')) return `CareLoop is still starting up on the laptop. Try again in a minute (gateway HTTP ${status}).`;
+  if (status) return `The gateway refused the request (HTTP ${status}).`;
+  if (msg.includes('Network') || msg === '') return `Cannot reach the CareLoop gateway at ${API_URL}. Check the laptop is on the same Wi-Fi and port 8080 is open.`;
+  return msg;
+}
