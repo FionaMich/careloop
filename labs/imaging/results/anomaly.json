@@ -1,0 +1,113 @@
+{
+  "version": "2026.12.11",
+  "patchcore": {
+    "finding_auroc": 0.8963446054750401,
+    "finding_auroc_ci": [
+      0.8685331860954825,
+      0.9233372690013134
+    ],
+    "threshold": 33.634010314941406,
+    "false_alarm_rate_test_normals": 0.043478260869565216,
+    "gate_catch_rate_unsuitable": 0.9242424242424242,
+    "gate_auroc_unsuitable": 0.9853608549260724,
+    "abnormal_flag_rate": 0.5466666666666666,
+    "n_normal": 207,
+    "n_abnormal": 300,
+    "n_unsuitable": 66
+  },
+  "autoencoder": {
+    "finding_auroc": 0.20850241545893716,
+    "finding_auroc_ci": [
+      0.17216376161958444,
+      0.24791060491332756
+    ],
+    "threshold": 0.005130361299961805,
+    "false_alarm_rate_test_normals": 0.0821256038647343,
+    "gate_catch_rate_unsuitable": 0.4393939393939394,
+    "gate_auroc_unsuitable": 0.5314009661835749,
+    "abnormal_flag_rate": 0.03333333333333333,
+    "n_normal": 207,
+    "n_abnormal": 300,
+    "n_unsuitable": 66
+  },
+  "unsuitable_by_kind": {
+    "blurred": {
+      "n": 12,
+      "patchcore_catch": 0.5833333333333334,
+      "autoencoder_catch": 0.0
+    },
+    "cropped": {
+      "n": 12,
+      "patchcore_catch": 1.0,
+      "autoencoder_catch": 0.0
+    },
+    "inverted": {
+      "n": 12,
+      "patchcore_catch": 1.0,
+      "autoencoder_catch": 1.0
+    },
+    "overexposed": {
+      "n": 12,
+      "patchcore_catch": 1.0,
+      "autoencoder_catch": 0.0
+    },
+    "photo": {
+      "n": 6,
+      "patchcore_catch": 1.0,
+      "autoencoder_catch": 0.8333333333333334
+    },
+    "rotated90": {
+      "n": 12,
+      "patchcore_catch": 1.0,
+      "autoencoder_catch": 1.0
+    }
+  },
+  "gate": {
+    "order": "quality rules, then PatchCore; either one routes the film to a person",
+    "catch_rate_unsuitable": 1.0,
+    "rules_catch_rate_unsuitable": 0.4696969696969697,
+    "patchcore_catch_rate_unsuitable": 0.9242424242424242,
+    "false_alarm_rate_test_normals": 0.043478260869565216,
+    "rules_false_alarm_rate_test_normals": 0.0,
+    "n_unsuitable": 66,
+    "n_normal": 207,
+    "by_kind": {
+      "blurred": {
+        "n": 12,
+        "rules_catch": 1.0,
+        "patchcore_catch": 0.5833333333333334,
+        "combined_catch": 1.0
+      },
+      "cropped": {
+        "n": 12,
+        "rules_catch": 0.5833333333333334,
+        "patchcore_catch": 1.0,
+        "combined_catch": 1.0
+      },
+      "inverted": {
+        "n": 12,
+        "rules_catch": 0.0,
+        "patchcore_catch": 1.0,
+        "combined_catch": 1.0
+      },
+      "overexposed": {
+        "n": 12,
+        "rules_catch": 0.6666666666666666,
+        "patchcore_catch": 1.0,
+        "combined_catch": 1.0
+      },
+      "photo": {
+        "n": 6,
+        "rules_catch": 0.6666666666666666,
+        "patchcore_catch": 1.0,
+        "combined_catch": 1.0
+      },
+      "rotated90": {
+        "n": 12,
+        "rules_catch": 0.0,
+        "patchcore_catch": 1.0,
+        "combined_catch": 1.0
+      }
+    }
+  }
+}

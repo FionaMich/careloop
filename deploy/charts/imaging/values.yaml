@@ -1,0 +1,76 @@
+image:
+  # Both are overridden by the deploy workflow in values-dev.yaml with the CareLoop registry and the signed tag.
+  repository: careloop/imaging
+  tag: ""
+  pullPolicy: IfNotPresent
+
+# The API pods take uploads and serve results; the worker pods run the ONNX pipeline off the queue.
+replicaCount: 2
+worker:
+  replicaCount: 1
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+
+service:
+  port: 80
+
+# Cluster policy refuses a container without limits or with more than 1 CPU or 1Gi.
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+# Non-secret settings, rendered into the ConfigMap. Everything the service reads is IMAGING_* (see app/settings.py).
+config:
+  IMAGING_ENVIRONMENT: Production
+  IMAGING_MODELS_DIR: /models
+  IMAGING_QUEUE_NAME: imaging.studies
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector.observability:4317
+
+# Optional secret: the Anthropic key for report drafting arrives here through the Key Vault CSI driver. Empty disables drafting.
+existingSecret: ""
+
+# Client id from `terraform output service_identity_client_ids`; the identity is trusted only by this service account.
+workloadIdentity:
+  clientId: ""
+
+rollout:
+  enabled: true
+  steps:
+    - setWeight: 20
+    - pause: { duration: 2m }
+    - setWeight: 50
+    - pause: { duration: 2m }
+
+podDisruptionBudget:
+  minAvailable: 1
+
+keda:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 6
+  cpu:
+    enabled: false
+    utilization: "60"
+  prometheus:
+    enabled: true
+    serverAddress: http://prometheus-server.monitoring:80
+    requestsPerSecondPerReplica: "30"
+  # The worker scales on queue length: Service Bus in the cloud (workload identity, no secret), RabbitMQ locally.
+  worker:
+    minReplicas: 0
+    maxReplicas: 4
+    messagesPerReplica: "5"
+    servicebus:
+      enabled: false
+      namespace: ""
+    rabbitmq:
+      enabled: false

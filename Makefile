@@ -4,14 +4,14 @@ SHELL := /bin/bash
 DOTNET ?= $(shell command -v dotnet 2>/dev/null || echo $(HOME)/.dotnet/dotnet)
 COMPOSE := docker compose
 
-.PHONY: help interview ollama-pull power-schema power-sync power-export power-pcf new-service test-template up down seed test test-edge test-e2e test-contract eval chaos load load-aks assistant-key cluster-up screenshots chain chain-bench deploy destroy test-all build mobile test-mobile video
+.PHONY: help lab-test lab-data imaging-test imaging-models-push imaging-key load-imaging interview ollama-pull power-schema power-sync power-export power-pcf new-service test-template up down seed test test-edge test-e2e test-contract eval chaos load load-aks assistant-key cluster-up screenshots chain chain-bench deploy destroy test-all build mobile test-mobile video
 
 help: ## List commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
 
 up: ## Whole stack in Docker Compose with fakes for every outside service
 	$(COMPOSE) up --build -d
-	@echo "gateway: http://localhost:8080  care-record: 8081  readings: 8082  care-coordination: 8083  epic-integration: 8084  assistant: 8085  rabbitmq: http://localhost:15672"
+	@echo "gateway: http://localhost:8080  care-record: 8091  readings: 8092  care-coordination: 8093  epic-integration: 8094  assistant: 8095 (809x so Expo Metro keeps 8081)  rabbitmq: http://localhost:15672"
 
 down: ## Stop the stack and drop its volumes
 	$(COMPOSE) down -v
@@ -43,6 +43,9 @@ test-e2e: ## End-to-end journeys (Playwright for the web app in mock mode; Maest
 test-contract: ## Pact contract tests between products
 	@echo "no contracts yet"; exit 0
 
+test-mcp: ## Contract tests for every MCP server tool: schemas, scopes, refusals, no personal data (Epic FHIR MCP server not built yet)
+	@echo "no MCP server yet"; exit 0
+
 eval: ## AI evaluation suite: evals/assistant/golden.jsonl against evals/thresholds.yaml, offline with the scripted model
 	$(DOTNET) test services/assistant/tests/CareLoop.Assistant.Tests/CareLoop.Assistant.Tests.csproj --filter-trait "Category=Eval" --output Detailed
 
@@ -62,6 +65,27 @@ load: ## k6 on the busiest path, readings ingest, straight at the service (the g
 	docker run --rm --network careloop_default -u $$(id -u) \
 	  -v $(PWD)/services/readings/load:/scripts:ro -v $(PWD)/artifacts/load:/out \
 	  -e BASE_URL=$(LOAD_BASE_URL) grafana/k6 run --summary-export /out/readings-ingest.json /scripts/ingest.js
+
+load-imaging: ## k6 on the imaging path (upload, then wait for the queued result); stack must be up with trained models in labs/imaging/models; results in artifacts/load/
+	mkdir -p artifacts/load
+	cd labs/imaging && uv run imaging-lab sample-png ../../services/imaging/load/sample-chest.png
+	docker run --rm --network careloop_default -u $$(id -u) \
+	  -v $(PWD)/services/imaging/load:/scripts:ro -v $(PWD)/artifacts/load:/out \
+	  -e BASE_URL=$(or $(IMAGING_BASE_URL),http://imaging:8080) -e IMAGE=/scripts/sample-chest.png grafana/k6 run --summary-export /out/imaging-upload.json /scripts/upload.js
+
+imaging-test: ## Imaging service tests (FastAPI, pipeline on tiny ONNX models, row level security against a throwaway Postgres)
+	cd services/imaging && uv sync --extra dev -q && uv run ruff check . && uv run pytest
+
+imaging-models-push: ## Upload the trained model files (ONNX, sidecars, PatchCore bank) from labs/imaging/models to the models Blob container the imaging pods pull at startup
+	az storage blob upload-batch --auth-mode login --overwrite -d models -s labs/imaging/models \
+	  --account-name $(or $(IMAGING_STORAGE_ACCOUNT),stcareloopdevcus8a56) --pattern '*.onnx' && \
+	az storage blob upload-batch --auth-mode login --overwrite -d models -s labs/imaging/models \
+	  --account-name $(or $(IMAGING_STORAGE_ACCOUNT),stcareloopdevcus8a56) --pattern '*.json' && \
+	az storage blob upload-batch --auth-mode login --overwrite -d models -s labs/imaging/models \
+	  --account-name $(or $(IMAGING_STORAGE_ACCOUNT),stcareloopdevcus8a56) --pattern '*.npz'
+
+imaging-key: ## Type the Anthropic key into Key Vault for report drafting; then set existingSecret in deploy/charts/imaging/values-dev.yaml
+	infra/scripts/keyvault-secret.sh $(KEY_VAULT) anthropic-api-key
 
 assistant-key: ## Type the Anthropic key into Key Vault (kv-careloop-dev-8a56) from inside the cluster; then set keyVault.enabled in deploy/charts/assistant/values-dev.yaml
 	infra/scripts/keyvault-secret.sh $(KEY_VAULT) anthropic-api-key
@@ -115,7 +139,13 @@ power-export: ## Export the CareLoopStaff solution from Dataverse and unpack it 
 power-pcf: ## Build, test and push the worklist code component to the current pac environment
 	cd power-platform/pcf/worklist && npm test && npm run build && pac pcf push --publisher-prefix cl
 
-test-all: build test-template test test-edge test-mobile test-e2e test-contract eval chaos ## Everything, as CI runs it
+test-all: build test-template test test-edge test-mobile lab-test imaging-test test-e2e test-contract test-mcp eval chaos ## Everything, as CI runs it
+
+lab-test: ## Imaging Lab unit and edge-case tests (labs/imaging, uv, CPU only, no dataset needed)
+	cd labs/imaging && (test -d .venv || uv sync --extra dev --extra notebook) && .venv/bin/python -m pytest
+
+lab-data: ## Download the public chest X-ray sets (licences in labs/imaging/data/LICENCES.md) and build the manifest
+	cd labs/imaging && .venv/bin/imaging-lab download && .venv/bin/imaging-lab manifest
 
 ## Demo video: voice the scenes with Fiona's ElevenLabs voice, time the words, render with Remotion (video/README.md)
 video: DEMO ?= demo-2026-12-11

@@ -18,6 +18,7 @@ spec:
           - service: care-coordination
           - service: epic-integration
           - service: assistant
+          - service: imaging
   template:
     metadata:
       name: "careloop-{{ .service }}"

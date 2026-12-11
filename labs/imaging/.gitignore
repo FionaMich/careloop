@@ -1,0 +1,10 @@
+data/raw/
+data/work/
+mlruns/
+models/*.onnx
+models/*.pt
+.venv/
+*.dvc.lock
+models/*.npz
+data/*.log
+mlflow.db*

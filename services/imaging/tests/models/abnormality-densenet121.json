@@ -1,0 +1,1 @@
+{"backbone": "densenet121-res224-all", "input_size": 224, "name": "abnormality-densenet121", "threshold": 0.5, "version": "fixture", "weights_sha256": "67514e5fc358fe7a3c4ace19681e1c105c305105e228badffa2de7f5c445afa3"}

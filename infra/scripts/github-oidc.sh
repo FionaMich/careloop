@@ -74,6 +74,8 @@ ensure_federated_credential "$DEPLOY_ID" "environment-production" "repo:${REPO}:
 ensure_federated_credential "$DEPLOY_ID" "environment-production-ids" "repo:${REPO_WITH_IDS}:environment:production"
 
 assign "$PLAN_ID" "Reader" "$RG_ID"
+# Reading the AKS resource during refresh calls listClusterUserCredential, which Reader does not include.
+assign "$PLAN_ID" "Azure Kubernetes Service Cluster User Role" "$RG_ID"
 assign "$PLAN_ID" "Storage Blob Data Reader" "$SA_ID"
 
 assign "$DEPLOY_ID" "Contributor" "$RG_ID"

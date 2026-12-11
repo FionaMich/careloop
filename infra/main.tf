@@ -145,6 +145,7 @@ module "imaging" {
   application_insights_id = module.observability.app_insights_id
   container_registry_id   = module.registry.id
   reader_principal_ids    = { for k, v in azurerm_user_assigned_identity.service : k => v.principal_id if k == "imaging" }
+  uploader_principal_id   = var.admin_object_id
   tags                    = local.tags
 }
 
