@@ -21,3 +21,6 @@ output "collector_identity_client_id" {
   description = "Annotate the otel-collector service account in deploy/observability/collector.yaml with this value."
   value       = azurerm_user_assigned_identity.collector.client_id
 }
+
+output "imaging_studies_container_url" { value = try(module.imaging[0].studies_container_url, null) }
+output "imaging_mlflow_tracking_uri" { value = try(module.imaging[0].mlflow_tracking_uri, null) }
