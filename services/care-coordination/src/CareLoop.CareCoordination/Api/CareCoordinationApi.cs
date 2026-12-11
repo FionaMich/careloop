@@ -34,6 +34,7 @@ public static class CareCoordinationApi
     public static RouteGroupBuilder MapCareCoordinationApi(this RouteGroupBuilder v1)
     {
         v1.MapGet("worklist", Worklist);
+        v1.MapGet("journeys/sankey", JourneysApi.Sankey);
         v1.MapGet("cases/{id:guid}", async (Guid id, CareCoordinationDb db, CancellationToken ct) =>
             await Load(db, id, ct) is { } @case ? Results.Ok(await View(db, @case, ct)) : Results.NotFound());
         v1.MapPost("cases/{id:guid}/assign", Assign);
