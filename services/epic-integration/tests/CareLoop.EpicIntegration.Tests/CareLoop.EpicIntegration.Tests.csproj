@@ -10,6 +10,7 @@
     <PackageReference Include="Testcontainers.PostgreSql" />
     <PackageReference Include="Testcontainers.RabbitMq" />
     <PackageReference Include="WireMock.Net.Minimal" />
+    <PackageReference Include="ModelContextProtocol" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/CareLoop.EpicIntegration/CareLoop.EpicIntegration.csproj" />
