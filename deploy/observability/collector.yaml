@@ -25,6 +25,14 @@ data:
       memory_limiter:
         check_interval: 5s
         limit_mib: 160
+      # Query text is parameterised (no values) but is still the one span attribute that could carry a
+      # column list or a migration script, and Application Insights truncates it at 8 KiB anyway; drop it.
+      attributes/no-query-text:
+        actions:
+          - key: db.query.text
+            action: delete
+          - key: db.statement
+            action: delete
     exporters:
       debug:
         verbosity: basic
@@ -34,15 +42,15 @@ data:
       pipelines:
         traces:
           receivers: [otlp]
-          processors: [memory_limiter, batch]
+          processors: [memory_limiter, attributes/no-query-text, batch]
           exporters: [debug, azuremonitor]
         metrics:
           receivers: [otlp]
-          processors: [memory_limiter, batch]
+          processors: [memory_limiter, attributes/no-query-text, batch]
           exporters: [debug, azuremonitor]
         logs:
           receivers: [otlp]
-          processors: [memory_limiter, batch]
+          processors: [memory_limiter, attributes/no-query-text, batch]
           exporters: [debug, azuremonitor]
 ---
 apiVersion: v1
