@@ -16,3 +16,8 @@ output "app_insights_connection_string" {
   value     = module.observability.app_insights_connection_string
   sensitive = true
 }
+
+output "collector_identity_client_id" {
+  description = "Annotate the otel-collector service account in deploy/observability/collector.yaml with this value."
+  value       = azurerm_user_assigned_identity.collector.client_id
+}
