@@ -143,6 +143,19 @@ A first run an hour earlier scored 62 requests a second with a p95 of 8 s, becau
 
 ![k6 summary from the AKS Job: 159 requests a second, p95 36 ms, 0.03% failed, 1,171 dropped iterations, with the Postgres CPU at 60% during the run](.github/readme/12b-aks-deploy/05-k6-aks.jpg)
 
+**Third measurement, on AKS with KEDA (11 December 2026).** The readings chart now carries a KEDA ScaledObject with a CPU trigger (60% of the pod's CPU request, one to three replicas) in dev, and the same k6 Job ran again with it live.
+
+| Measure | Result |
+| --- | --- |
+| Autoscaling | HPA target reached 171% of request; readings pods went from 1 to 2 at 08:04:54 and to 3 at 08:06:02, under three minutes into the ramp |
+| Requests completed | 28,126 at 102 a second; 15,973 arrivals dropped |
+| p95 latency | 7.9 s (median 8 ms, p90 53 ms, maximum 29.6 s) |
+| Error rate | 0.70% |
+| Bottleneck | Postgres B1ms at 92% CPU on 37 connections during the 300 requests a second stage, against 60% the day before with one replica. Three replicas tripled the concurrent queries on one burstable vCPU, so the autoscaler worked and the result got worse |
+| Fix | Scale the tier that is the limit. The next lever is a General Purpose database tier (a cost decision, not taken on the free trial), then the per-patient consumer sharding; more readings replicas on their own buy nothing, which is now a measured fact rather than a guess |
+
+![KEDA scale-out evidence: the k6 summary beside a timeline of readings pods rising from one to three, with the Postgres CPU reading that explains the slower result](.github/readme/12b-aks-deploy/07-keda-scale-out.jpg)
+
 ![RabbitMQ management page during the run: care-coordination.inbox at 6,596 messages ready, 17 a second arriving and 0.4 a second delivered, every dead-letter queue at zero](.github/readme/12-compose-e2e/03-rabbitmq-backlog.jpg)
 
 ## Apps
@@ -486,6 +499,9 @@ The ingress asks cert-manager for a Let's Encrypt certificate through a ClusterI
 ![Terminal proof of TLS: the gateway-tls certificate Ready, an HTTP/2 response with Strict-Transport-Security from the public host, the Let's Encrypt issuer and validity dates from openssl, and the ready endpoint over https listing every service up](.github/readme/12b-aks-deploy/06-tls.jpg)
 
 Principles applied: a pipeline you can rerun is worth more than one that worked once; fail on known vulnerabilities, then fix the dependency rather than the gate.
+
+
+**Closing the section (11 December).** The assistant reads its Anthropic key from Key Vault through the CSI driver and workload identity, and answered a live chat on the cluster. The OpenTelemetry collector got its own workload identity and mounts the Application Insights connection string the same way, exports traces, metrics and logs with the `azuremonitor` exporter, and deletes `db.query.text` before anything leaves the cluster. `make deploy` runs the deploy workflow by hand and `make destroy` runs a destroy workflow (`terraform destroy` with the same OIDC identity, behind the same approval gate, after typing `destroy-dev`). Sigstore's transparency log returned 500 on three runs in a row; the signing step now retries rather than ship an image whose signature has no log entry. Cost so far for the whole Azure estate, month to date: 3.55 USD (2.89 virtual machines, 0.52 virtual network, 0.12 container registry; Postgres and Service Bus inside their free allowances), under a 150 USD budget alert.
 
 </details>
 
