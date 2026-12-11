@@ -156,6 +156,8 @@ jobs:
           tags: ${{ steps.registry.outputs.image }}
       - name: Scan with Trivy
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_SECRET_CONFIG: .github/trivy-secret.yaml
         with:
           image-ref: ${{ steps.registry.outputs.image }}
           severity: CRITICAL,HIGH
