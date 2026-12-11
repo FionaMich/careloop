@@ -604,6 +604,12 @@ The gate the service runs is the quality rules followed by PatchCore, and either
 
 Release [`demo-2026-12-11`](https://github.com/FionaMich/careloop/releases/tag/demo-2026-12-11). Three minutes, 1920 by 1080, narrated. Every frame is a screenshot from this README or live `kubectl` output from the dev cluster; synthetic data only, no keys, no real names. The video is built from code rather than screen-recorded: a Remotion composition reads a scene script, each scene's narration is voiced and word-timed, and the render is reproducible, so the next phase's video is a script change and a render.
 
+### Demo video: the patient app (11 December 2026)
+
+[![Ninety-second patient app demo: Ruth marks a dose, a missed warfarin dose goes to her care team, label-based missed-dose help for furosemide with its source, a reading synced, a check-in sent, the case tracker and sign-out](.github/readme/08-mobile-app/07-demo-video.jpg)](https://github.com/FionaMich/careloop/releases/download/demo-2026-12-11-app/careloop-app-demo-2026-12-11.mp4)
+
+Release [`demo-2026-12-11-app`](https://github.com/FionaMich/careloop/releases/tag/demo-2026-12-11-app). Ninety seconds, narrated. Unlike the v1 video, this one is a single continuous recording of the app running against the local stack after `make seed`, captured with Playwright and cut into scenes by offset, so every screen shows real data flowing through the services. Synthetic persona and a 555 demo number only.
+
 ## Licence
 
 MIT. See [LICENSE](LICENSE).
