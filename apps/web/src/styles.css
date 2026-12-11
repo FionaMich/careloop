@@ -136,6 +136,16 @@ button, .button {
 
 .review { display: grid; gap: var(--cl-space-3); justify-items: start; }
 .review label { display: grid; gap: var(--cl-space-1); width: 100%; max-width: 560px; font-size: var(--cl-type-sm-size); color: var(--cl-color-text-muted); }
+.review-pressure { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--cl-space-3); width: 100%; max-width: 560px; border: 0; padding: 0; margin: 0; }
+.review-pressure legend { padding: 0; font-weight: 600; color: var(--cl-color-text); margin-bottom: var(--cl-space-2); }
+.review input { font: inherit; font-variant-numeric: tabular-nums; color: var(--cl-color-text); background: var(--cl-color-paper); border: 1px solid var(--cl-color-line-strong); border-radius: var(--cl-radius-sm); padding: var(--cl-space-2) var(--cl-space-3); width: 100%; min-width: 0; }
+.review input[aria-invalid="true"] { border-color: var(--cl-color-high); }
+.review .with-unit { display: flex; align-items: center; gap: var(--cl-space-2); }
+.review .unit, .review-history .muted { font-size: var(--cl-type-xs-size); }
+.field-error { color: var(--cl-color-high); font-size: var(--cl-type-xs-size); }
+.review-actions { display: flex; align-items: center; gap: var(--cl-space-3); }
+.review-history { list-style: none; padding: 0; margin: var(--cl-space-4) 0 0; border-top: 1px solid var(--cl-color-line); }
+.review-history li { display: grid; grid-template-columns: 1fr auto auto; gap: var(--cl-space-3); padding: var(--cl-space-2) 0; border-bottom: 1px solid var(--cl-color-line); }
 .review select, .review textarea { font: inherit; color: var(--cl-color-text); background: var(--cl-color-paper); border: 1px solid var(--cl-color-line-strong); border-radius: var(--cl-radius-sm); padding: var(--cl-space-2) var(--cl-space-3); }
 
 .worklist { width: 100%; border-collapse: collapse; font-size: var(--cl-type-sm-size); line-height: var(--cl-type-sm-line); }

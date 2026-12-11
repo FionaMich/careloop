@@ -30,6 +30,10 @@ export interface Medicine {
   highRisk: boolean;
 }
 
+// care-record: StoredReviewResponse, one openEHR composition in EHRbase
+export interface StoredReview { compositionUid: string; measuredAt: string; systolic: number; diastolic: number }
+export interface ReviewInput { systolic: number | null; diastolic: number | null; measuredAt: string }
+
 // readings: ReadingView, AlertView
 export interface Reading {
   id: string;
@@ -130,11 +134,20 @@ async function get<T>(path: string): Promise<T> {
   throw new ApiError(response.status, problem);
 }
 
+async function post<T>(path: string, body: unknown): Promise<T> {
+  const response = await fetch(base + path, { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (response.ok) return response.json() as Promise<T>;
+  const problem: Problem = await response.json().catch(() => ({ title: response.statusText }));
+  throw new ApiError(response.status, problem);
+}
+
 const q = (params: Record<string, string>) => '?' + new URLSearchParams(params).toString();
 
 export const api = {
   patient: (id: string) => get<Patient>(`/care-record/v1/patients/${id}`),
   medicines: (id: string) => get<Medicine[]>(`/care-record/v1/patients/${id}/medicines`),
+  reviews: (id: string) => get<StoredReview[]>(`/care-record/v1/patients/${id}/reviews/blood-pressure`),
+  recordReview: (id: string, review: ReviewInput) => post<StoredReview>(`/care-record/v1/patients/${id}/reviews/blood-pressure`, review),
   readings: (id: string) => get<Reading[]>(`/readings/v1/patients/${id}/readings`),
   alerts: (id: string) => get<Alert[]>(`/readings/v1/patients/${id}/alerts`),
   worklist: () => get<Case[]>('/care-coordination/v1/worklist'),

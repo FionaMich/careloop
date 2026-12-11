@@ -22,6 +22,7 @@ public static class CareRecordApi
         patients.MapPost("/{id:guid}/enrolments", Enrol);
         patients.MapGet("/{id:guid}/medicines", ListMedicines);
         patients.MapPost("/{id:guid}/medicines", Prescribe);
+        patients.MapReviewApi();
         return v1;
     }
 
