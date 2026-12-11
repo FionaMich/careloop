@@ -1,7 +1,17 @@
+import Constants from 'expo-constants';
+import { Platform } from 'react-native';
 import type { AlertView, MedicineResponse, PatientResponse, ReadingView } from '../domain/types';
 
 /** The YARP gateway. Each service sits under its prefix, then /v1 (gateway/src/CareLoop.Gateway/appsettings.json). */
-export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8080').replace(/\/$/, '');
+export const API_URL = resolveApiUrl(process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8080', Constants.expoConfig?.hostUri);
+
+/** On a phone, localhost is the phone; swap it for the laptop that Metro is serving from, which is where the gateway runs. */
+export function resolveApiUrl(configured: string, hostUri: string | undefined, os: string = Platform.OS): string {
+  const url = configured.replace(/\/$/, '');
+  const devHost = hostUri?.split(':')[0];
+  if (os === 'web' || !devHost || !/\/\/(localhost|127\.0\.0\.1)(:|$)/.test(url)) return url;
+  return url.replace(/\/\/(localhost|127\.0\.0\.1)/, `//${devHost}`);
+}
 
 export const PATHS = {
   recordReading: '/readings/v1/readings',

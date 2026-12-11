@@ -8,7 +8,10 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
-    "ios": { "supportsTablet": true, "bundleIdentifier": "dev.careloop.mobile" },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "dev.careloop.mobile"
+    },
     "android": {
       "package": "dev.careloop.mobile",
       "adaptiveIcon": {
@@ -18,7 +21,21 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       }
     },
-    "web": { "favicon": "./assets/favicon.png", "bundler": "metro", "output": "static" },
-    "plugins": ["expo-router", ["expo-sqlite", { "useSQLCipher": true }], "expo-secure-store"]
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro",
+      "output": "static"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-sqlite",
+        {
+          "useSQLCipher": true
+        }
+      ],
+      "expo-secure-store",
+      "expo-image"
+    ]
   }
 }
