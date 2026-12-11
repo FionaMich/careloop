@@ -107,6 +107,7 @@ module "messaging" {
   resource_group_name = azurerm_resource_group.this.name
   topics              = var.topics
   subscriptions       = var.subscriptions
+  queues              = var.enable_imaging ? ["imaging.studies"] : []
   tags                = local.tags
 }
 
