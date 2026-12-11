@@ -5,6 +5,7 @@
     <PackageReference Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" />
     <PackageReference Include="Microsoft.Bcl.Cryptography" />
     <PackageReference Include="Hl7.Fhir.R4" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../../shared/CareLoop.Platform/CareLoop.Platform.csproj" />

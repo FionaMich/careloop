@@ -13,6 +13,12 @@ x-epic-integration-env: &epic-integration-env
   Epic__ClientId: 6a3c23e8-e3be-4e3a-b2d5-7acc490fb547
   Epic__RedirectUri: http://localhost:5173/smart/callback
   Epic__Polling__Enabled: "false"
+  # CDS Hooks: the public CDS Hooks sandbox is the only trusted caller locally; Epic's issuer and JWKS are added per deployment.
+  CdsHooks__PublicBaseUrl: http://localhost:8080
+  CdsHooks__TrustedClients__0__Issuer: https://sandbox.cds-hooks.org
+  CdsHooks__TrustedClients__0__JwksUrl: https://sandbox.cds-hooks.org/.well-known/jwks.json
+  CdsHooks__AllowedFhirServers__0: https://fhir.epic.com/interconnect-fhir-oauth/api/FHIR/R4
+  CdsHooks__SmartLaunchUrl: http://localhost:5173/launch
 
 x-care-record-env: &care-record-env
   ASPNETCORE_ENVIRONMENT: Development
