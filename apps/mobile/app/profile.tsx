@@ -1,9 +1,9 @@
 import { useRouter } from 'expo-router';
-import { API_URL } from '../../src/api/client';
-import { useApp } from '../../src/app-state';
-import { inMemory } from '../../src/db';
-import { useTheme } from '../../src/theme';
-import { Body, Button, Card, Row, Screen, SectionTitle } from '../../src/ui';
+import { API_URL } from '../src/api/client';
+import { useApp } from '../src/app-state';
+import { inMemory } from '../src/db';
+import { useTheme } from '../src/theme';
+import { Body, Button, Card, Row, Screen, SectionTitle } from '../src/ui';
 
 export default function Settings() {
   const router = useRouter();
