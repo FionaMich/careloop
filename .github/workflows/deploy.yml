@@ -12,6 +12,7 @@ on:
       - "power-platform/**"
       - "apps/**"
       - "**.md"
+      - ".github/readme/**"
   workflow_dispatch: {}
 
 permissions:
