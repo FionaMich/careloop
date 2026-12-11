@@ -1,0 +1,16 @@
+{
+  "version": "2026.12.11",
+  "train_n": 111,
+  "test_n": 27,
+  "dice_mean": 0.9580928513908304,
+  "dice_min": 0.8692613959535224,
+  "dice_p05": 0.9099268956776898,
+  "epochs": 40,
+  "final_loss": 0.22215532598731755,
+  "model": {
+    "name": "lung-unet",
+    "version": "2026.12.11",
+    "weights_sha256": "6b1d688e090a6e1179af2e734a6857bcf09e4ed56493a4a799b509521c46d380",
+    "input_size": 256
+  }
+}

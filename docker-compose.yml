@@ -51,6 +51,16 @@ x-readings-env: &readings-env
   OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
   CANARY_VALUES: ""
 
+x-imaging-env: &imaging-env
+  IMAGING_ENVIRONMENT: Development
+  IMAGING_DATABASE_URL: postgresql+asyncpg://imaging_migrator:imaging_migrator_local@postgres:5432/imaging
+  IMAGING_STORAGE: local:/data/studies
+  IMAGING_QUEUE: amqp://guest:guest@rabbitmq:5672/
+  IMAGING_QUEUE_NAME: imaging.studies
+  IMAGING_MODELS_DIR: /models
+  IMAGING_MIGRATE_ON_STARTUP: "true"
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+
 x-care-coordination-env: &care-coordination-env
   ASPNETCORE_ENVIRONMENT: Development
   ConnectionStrings__Database: Host=postgres;Database=care_coordination;Username=care_coordination_app_rw;Password=care_coordination_app_local
@@ -67,7 +77,7 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres_local
       # One database and one pair of logins per service; add a service here when it gets a database.
-      SERVICE_DATABASES: care_record readings care_coordination epic_integration assistant
+      SERVICE_DATABASES: care_record readings care_coordination epic_integration assistant imaging
     volumes:
       - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
       - ./infra/postgres/service-roles.sql:/sql/service-roles.sql:ro
@@ -110,7 +120,7 @@ services:
     image: careloop/care-record:local
     environment: *care-record-env
     ports:
-      - "8081:8080"
+      - "8091:8080"
     depends_on:
       postgres:
         condition: service_healthy
@@ -126,7 +136,7 @@ services:
     image: careloop/epic-integration:local
     environment: *epic-integration-env
     ports:
-      - "8084:8080"
+      - "8094:8080"
 
   assistant:
     build:
@@ -135,7 +145,7 @@ services:
     image: careloop/assistant:local
     environment: *assistant-env
     ports:
-      - "8085:8080"
+      - "8095:8080"
     depends_on:
       postgres:
         condition: service_healthy
@@ -176,7 +186,7 @@ services:
     image: careloop/readings:local
     environment: *readings-env
     ports:
-      - "8082:8080"
+      - "8092:8080"
     depends_on:
       postgres:
         condition: service_healthy
@@ -192,13 +202,43 @@ services:
     image: careloop/care-coordination:local
     environment: *care-coordination-env
     ports:
-      - "8083:8080"
+      - "8093:8080"
     depends_on:
       postgres:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
       otel-collector:
+        condition: service_started
+
+  imaging:
+    build:
+      context: .
+      dockerfile: services/imaging/Dockerfile
+    image: careloop/imaging:local
+    environment: *imaging-env
+    ports:
+      - "8086:8080"
+    volumes:
+      - ./labs/imaging/models:/models:ro
+      - imaging-studies:/data/studies
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      otel-collector:
+        condition: service_started
+
+  imaging-worker:
+    image: careloop/imaging:local
+    command: ["python", "-m", "app.worker"]
+    environment: *imaging-env
+    volumes:
+      - ./labs/imaging/models:/models:ro
+      - imaging-studies:/data/studies
+    depends_on:
+      imaging:
         condition: service_started
 
   gateway:
@@ -217,6 +257,7 @@ services:
       - care-coordination
       - epic-integration
       - assistant
+      - imaging
 
   seed:
     image: careloop/care-record:local
@@ -228,5 +269,6 @@ services:
         condition: service_healthy
 
 volumes:
+  imaging-studies:
   postgres-data:
   ollama-data:

@@ -1,0 +1,123 @@
+# The queue consumer. A plain Deployment (no canary: it has no request traffic to split); KEDA scales it on queue
+# length, down to zero when nothing is waiting.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Chart.Name }}-worker
+  labels:
+    {{- include "service.labels" . | nindent 4 }}
+    app.kubernetes.io/component: worker
+spec:
+  {{- if not .Values.keda.enabled }}
+  replicas: {{ .Values.worker.replicaCount }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "service.selector" . | nindent 6 }}
+      app.kubernetes.io/component: worker
+  template:
+    metadata:
+      labels:
+        {{- include "service.labels" . | nindent 8 }}
+        app.kubernetes.io/component: worker
+        azure.workload.identity/use: "true"
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      serviceAccountName: {{ .Chart.Name }}
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 120
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: worker
+          image: "{{ .Values.image.repository }}:{{ required "image.tag is required" .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["python", "-m", "app.worker"]
+          envFrom:
+            - configMapRef:
+                name: {{ .Chart.Name }}
+            {{- with .Values.existingSecret }}
+            - secretRef:
+                name: {{ . }}
+            {{- end }}
+          securityContext:
+            privileged: false
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources: {{- toYaml .Values.worker.resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: models
+              mountPath: /models
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: models
+          emptyDir:
+            sizeLimit: 1Gi
+{{- if .Values.keda.enabled }}
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: {{ .Chart.Name }}-worker
+  labels: {{- include "service.labels" . | nindent 4 }}
+spec:
+  scaleTargetRef:
+    name: {{ .Chart.Name }}-worker
+  minReplicaCount: {{ .Values.keda.worker.minReplicas }}
+  maxReplicaCount: {{ .Values.keda.worker.maxReplicas }}
+  cooldownPeriod: 120
+  triggers:
+    {{- if .Values.keda.worker.servicebus.enabled }}
+    - type: azure-servicebus
+      metadata:
+        queueName: {{ .Values.config.IMAGING_QUEUE_NAME }}
+        namespace: {{ .Values.keda.worker.servicebus.namespace }}
+        messageCount: {{ .Values.keda.worker.messagesPerReplica | quote }}
+      authenticationRef:
+        name: {{ .Chart.Name }}-workload-identity
+    {{- end }}
+    {{- if .Values.keda.worker.rabbitmq.enabled }}
+    - type: rabbitmq
+      metadata:
+        protocol: amqp
+        mode: QueueLength
+        queueName: {{ .Values.config.IMAGING_QUEUE_NAME }}
+        value: {{ .Values.keda.worker.messagesPerReplica | quote }}
+      authenticationRef:
+        name: {{ .Chart.Name }}-rabbitmq
+    {{- end }}
+{{- if .Values.keda.worker.servicebus.enabled }}
+---
+# KEDA reads the queue depth with the same workload identity the pods use (Service Bus Data Receiver on the namespace).
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: {{ .Chart.Name }}-workload-identity
+  labels: {{- include "service.labels" . | nindent 4 }}
+spec:
+  podIdentity:
+    provider: azure-workload
+    identityId: {{ required "workloadIdentity.clientId is required for the Service Bus trigger" .Values.workloadIdentity.clientId }}
+{{- end }}
+{{- if .Values.keda.worker.rabbitmq.enabled }}
+---
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: {{ .Chart.Name }}-rabbitmq
+  labels: {{- include "service.labels" . | nindent 4 }}
+spec:
+  secretTargetRef:
+    - parameter: host
+      name: {{ required "existingSecret is required for the RabbitMQ trigger" .Values.existingSecret }}
+      key: IMAGING_QUEUE
+{{- end }}
+{{- end }}

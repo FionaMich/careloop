@@ -13,6 +13,11 @@ variable "application_insights_id" { type = string }
 variable "container_registry_id" { type = string }
 variable "tags" { type = map(string) }
 
+variable "uploader_principal_id" {
+  description = "Object id of the human who uploads trained model files to the models container (the administrator). Blob Data Contributor on that container only."
+  type        = string
+}
+
 variable "reader_principal_ids" {
   description = "Workload identities that read and write study images (the imaging service)."
   type        = map(string)
@@ -74,6 +79,14 @@ resource "azurerm_role_assignment" "models_reader" {
   scope                = azurerm_storage_container.models.id
   role_definition_name = "Storage Blob Data Reader"
   principal_id         = each.value
+}
+
+# The administrator uploads model files with `make imaging-models-push`; scoped to the models container, nothing else.
+resource "azurerm_role_assignment" "models_uploader" {
+  scope                = azurerm_storage_container.models.id
+  role_definition_name = "Storage Blob Data Contributor"
+  principal_id         = var.uploader_principal_id
+  principal_type       = "User"
 }
 
 resource "azurerm_role_assignment" "studies_reader" {
