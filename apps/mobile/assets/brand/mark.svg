@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- CareLoop mark: an open loop in paper, closed by the coral full stop from the wordmark. -->
+  <rect width="1024" height="1024" fill="#1B2240"/>
+  <path d="M 701 322 A 268 268 0 1 0 701 702" fill="none" stroke="#FAFAF7" stroke-width="112" stroke-linecap="round"/>
+  <circle cx="742" cy="512" r="78" fill="#F0795F"/>
+</svg>

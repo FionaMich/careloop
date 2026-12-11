@@ -13,7 +13,6 @@ export function Screen({ title, subtitle, children, onRefresh, refreshing = fals
         refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.accent} /> : undefined}
       >
         <View style={{ gap: t.space1, marginBottom: t.space2 }}>
-          <Text style={[styles.label, { color: c.accent }]}>Synthetic data</Text>
           <Text style={{ fontSize: t.typeXlSize, lineHeight: t.typeXlLine, fontWeight: '700', color: c.primary, letterSpacing: -0.4 }}>{title}</Text>
           {subtitle ? <Text style={{ fontSize: t.typeMdSize, lineHeight: t.typeMdLine, color: c.textMuted }}>{subtitle}</Text> : null}
         </View>

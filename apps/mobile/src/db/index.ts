@@ -23,21 +23,32 @@ const DB_KEY_NAME = 'careloop.dbkey';
 
 let opened: Promise<Db> | null = null;
 
+/** True when the device has no encrypted store (web, or Expo Go without the SQLCipher build): data is kept in memory only. */
+export let inMemory = Platform.OS === 'web';
+
 export function getDb(): Promise<Db> {
-  opened ??= Platform.OS === 'web' ? import('./memory').then((m) => m.memoryDb()) : openSqlite();
+  opened ??= inMemory ? memory() : openSqlite().catch((e) => {
+    // Expo Go ships without the ExpoSQLite/ExpoCrypto native modules this SDK build needs; a development build has them.
+    console.warn('Encrypted store unavailable, keeping data in memory for this session', e?.message ?? e);
+    inMemory = true;
+    return memory();
+  });
   return opened;
 }
+
+const memory = () => import('./memory').then((m) => m.memoryDb());
 
 async function openSqlite(): Promise<Db> {
   const SQLite = await import('expo-sqlite');
   const SecureStore = await import('expo-secure-store');
+  const Crypto = await import('expo-crypto');
   const db = await SQLite.openDatabaseAsync('careloop.db', { useNewConnection: true });
 
   // The app.json plugin turns on SQLCipher; the key lives only in the device keychain, so the file on disk is unreadable without it.
   let key = await SecureStore.getItemAsync(DB_KEY_NAME);
   if (!key) {
-    const bytes = new Uint8Array(32);
-    globalThis.crypto.getRandomValues(bytes);
+    // Hermes has no WebCrypto; expo-crypto reads the platform's secure random source.
+    const bytes = await Crypto.getRandomBytesAsync(32);
     key = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
     await SecureStore.setItemAsync(DB_KEY_NAME, key);
   }
