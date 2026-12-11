@@ -43,8 +43,12 @@ test-e2e: ## End-to-end journeys (Playwright for the web app in mock mode; Maest
 test-contract: ## Pact contract tests between products
 	@echo "no contracts yet"; exit 0
 
-test-mcp: ## Contract tests for every MCP server tool: schemas, scopes, refusals, no personal data (Epic FHIR MCP server not built yet)
-	@echo "no MCP server yet"; exit 0
+test-mcp: ## Contract tests for every MCP server tool: schemas, scopes, refusals, no personal data (Epic FHIR MCP server today)
+	$(DOTNET) test services/epic-integration/tests/CareLoop.EpicIntegration.Tests/CareLoop.EpicIntegration.Tests.csproj --filter-trait "Category=Mcp" --output Detailed
+
+mcp-inspector: ## Open MCP Inspector for the local Epic FHIR MCP server (make up first)
+	@echo "In the Inspector: transport Streamable HTTP, URL http://localhost:8094/mcp, header X-CareLoop-Patient-Id = a seeded CareLoop patient id"
+	npx -y @modelcontextprotocol/inspector
 
 eval: ## AI evaluation suite: evals/assistant/golden.jsonl against evals/thresholds.yaml, offline with the scripted model
 	$(DOTNET) test services/assistant/tests/CareLoop.Assistant.Tests/CareLoop.Assistant.Tests.csproj --filter-trait "Category=Eval" --output Detailed

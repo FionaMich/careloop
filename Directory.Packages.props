@@ -36,6 +36,8 @@
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="10.11.1" />
     <PackageVersion Include="Hl7.Fhir.R4" Version="6.10.0" />
+    <PackageVersion Include="ModelContextProtocol.AspNetCore" Version="2.4.1" />
+    <PackageVersion Include="ModelContextProtocol" Version="2.4.1" />
     <PackageVersion Include="WireMock.Net.Minimal" Version="2.36.0" />
     <PackageVersion Include="Anthropic" Version="13.19.0" />
     <!-- Driver 5.x on purpose: 6.x changes the session API and is not needed for a six-document graph. -->
