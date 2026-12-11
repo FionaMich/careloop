@@ -1,0 +1,6 @@
+{
+  "_notes": "Fiona's own cloned voice on ElevenLabs Eleven v4 (instant voice clone 'Fiona Narrator'). No offline fallback: a demo is voiced by Fiona or not at all (Fiona, 2026-12-11).",
+  "engine": "elevenlabs",
+  "speed": {"long_form": 1.0, "short": 1.05},
+  "elevenlabs": {"voice_name": "Fiona Narrator", "model": "eleven_v4", "tempo": {"long_form": 1.0, "short": 1.1}}
+}
