@@ -67,3 +67,16 @@ test('/worklist lists live cases most urgent first and links to each patient', a
   await page.getByRole('link', { name: 'Open patient' }).first().click();
   await page.waitForURL(`**/patients/${RUTH}`);
 });
+
+test('/patients/:id records a blood pressure review as an openEHR composition', async ({ page }) => {
+  await page.goto(`/patients/${RUTH}`);
+  const review = page.locator('section', { has: page.getByRole('heading', { name: 'Chronic care review' }) });
+  await expect(review.getByText('No reviews recorded yet.')).toBeVisible();
+  await review.getByLabel('Systolic').fill('138');
+  await review.getByLabel('Diastolic').fill('86');
+  await review.getByRole('button', { name: 'Save review' }).click();
+  await expect(review.getByText('Saved to the openEHR record')).toBeVisible();
+  await expect(review.getByRole('list', { name: 'Recorded reviews' })).toContainText('138/86');
+  await page.evaluate(() => document.fonts.ready);
+  await shot(page, '07-chronic-care-review');
+});
