@@ -22,7 +22,7 @@ echo "Registering resource providers (one-off, needs subscription rights)..."
 for ns in Microsoft.ContainerService Microsoft.DBforPostgreSQL Microsoft.ServiceBus \
   Microsoft.ContainerRegistry Microsoft.KeyVault Microsoft.OperationalInsights Microsoft.Insights \
   Microsoft.Consumption Microsoft.PolicyInsights Microsoft.ManagedIdentity Microsoft.Network \
-  Microsoft.Storage Microsoft.Authorization Microsoft.Compute; do
+  Microsoft.Storage Microsoft.Authorization Microsoft.Compute Microsoft.MachineLearningServices; do
   az provider register --namespace "$ns" --wait >/dev/null
 done
 

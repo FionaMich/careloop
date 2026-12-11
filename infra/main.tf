@@ -22,6 +22,7 @@ locals {
     key_vault      = "kv-careloop-${var.environment}-${local.uniq}"
     observability  = local.base
     budget         = local.base
+    imaging        = "careloop${var.environment}${local.location_short}${local.uniq}"
   }
 
   tags = {
@@ -106,6 +107,7 @@ module "messaging" {
   resource_group_name = azurerm_resource_group.this.name
   topics              = var.topics
   subscriptions       = var.subscriptions
+  queues              = var.enable_imaging ? ["imaging.studies"] : []
   tags                = local.tags
 }
 
@@ -129,6 +131,21 @@ module "aks" {
   workload_namespace            = var.workload_namespace
   allowed_registry_login_server = module.registry.login_server
   tags                          = local.tags
+}
+
+# v2 Imaging Lab: study images and the model registry. Set enable_imaging = false to skip in a market
+# pack that has no lab.
+module "imaging" {
+  source                  = "./modules/imaging"
+  count                   = var.enable_imaging ? 1 : 0
+  name                    = local.naming.imaging
+  location                = var.location
+  resource_group_name     = azurerm_resource_group.this.name
+  key_vault_id            = module.keyvault.id
+  application_insights_id = module.observability.app_insights_id
+  container_registry_id   = module.registry.id
+  reader_principal_ids    = { for k, v in azurerm_user_assigned_identity.service : k => v.principal_id if k == "imaging" }
+  tags                    = local.tags
 }
 
 module "budget" {

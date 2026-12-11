@@ -4,7 +4,7 @@ SHELL := /bin/bash
 DOTNET ?= $(shell command -v dotnet 2>/dev/null || echo $(HOME)/.dotnet/dotnet)
 COMPOSE := docker compose
 
-.PHONY: help interview ollama-pull power-schema power-sync power-export power-pcf new-service test-template up down seed test test-edge test-e2e test-contract eval chaos load load-aks assistant-key cluster-up screenshots chain chain-bench deploy destroy test-all build mobile test-mobile
+.PHONY: help interview ollama-pull power-schema power-sync power-export power-pcf new-service test-template up down seed test test-edge test-e2e test-contract eval chaos load load-aks assistant-key cluster-up screenshots chain chain-bench deploy destroy test-all build mobile test-mobile video
 
 help: ## List commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -116,3 +116,10 @@ power-pcf: ## Build, test and push the worklist code component to the current pa
 	cd power-platform/pcf/worklist && npm test && npm run build && pac pcf push --publisher-prefix cl
 
 test-all: build test-template test test-edge test-mobile test-e2e test-contract eval chaos ## Everything, as CI runs it
+
+## Demo video: voice the scenes with Fiona's ElevenLabs voice, time the words, render with Remotion (video/README.md)
+video: DEMO ?= demo-2026-12-11
+video:
+	cd video && .venv/bin/python scripts/tts.py $(DEMO) long_form && .venv/bin/python scripts/normalise.py $(DEMO) \
+	  && .venv/bin/python scripts/transcribe.py $(DEMO) && .venv/bin/python scripts/timeline.py $(DEMO) \
+	  && cd remotion && npm run render -- ../out/careloop-$(DEMO).mp4
