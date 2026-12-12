@@ -39,7 +39,7 @@ Every account is opened the day it is needed, two-step verification is turned on
   <img alt="CareLoop system architecture. On the left, three front ends: the patient app (React Native), the clinician's SMART on FHIR app and CDS Hooks inside Epic, and the Power Apps worklist on Power Platform. The patient app and the Epic app call the YARP gateway over HTTPS; the gateway checks Entra ID tokens and routes to six services on AKS, each with its own PostgreSQL database: care-record, readings, epic-integration, imaging (Python), care-coordination and assistant. The gateway also feeds the Power Apps worklist sync. epic-integration reads the Epic on FHIR sandbox with FHIR R4; the assistant calls Claude through Anthropic's API with US-only processing. Services exchange events through Azure Service Bus (RabbitMQ locally), send OTLP telemetry to an OpenTelemetry Collector that exports to Application Insights, and the assistant sends agent traces to LangSmith. Bottom left, the Python labs: the Biosignals Lab, and the Imaging Lab whose ONNX model the imaging service loads." src=".github/readme/architecture/01-system.png">
 </picture>
 
-Drawn from what is deployed, not from the plan: the `ledger-gateway` and `biosignals` services are listed under [Future work](#future-work), so they are not on the diagram. EHRbase (openEHR), Neo4j (GraphRAG), Ollama and the Hermes terminology server run in Docker Compose on a laptop only; on AKS their addresses are left empty and the services skip those steps.
+Drawn from what is deployed, not from the plan: the `ledger-gateway` and `biosignals` services run in Docker Compose and are tested, but they are not on AKS yet ([Future work](#future-work)), so they are not on the diagram. EHRbase (openEHR), Neo4j (GraphRAG), Ollama and the Hermes terminology server run in Docker Compose on a laptop only; on AKS their addresses are left empty and the services skip those steps.
 
 Events carry identifiers only. A service that needs a name or a date of birth asks `care-record` through the gateway with the patient id. Each event is partitioned by patient id, so one patient's history stays in order while different patients are processed in parallel.
 
@@ -487,24 +487,24 @@ Principles applied: aggregate on the server, explore on the client from exact pa
 <details>
 <summary><strong>08. Patient mobile app</strong>: Expo and React Native, offline first, encrypted SQLite, on-device red flags</summary>
 
-`apps/mobile` is the patient's app: Today, Medicine, Readings, Check-in, Tracker and Settings. It is offline first. Every reading is written to a local SQLCipher-encrypted SQLite database first (a 32-byte key generated on the device and kept in the secure store) and queued in an outbox; the outbox flushes oldest first when the network is back, uses the reading's own id as the idempotency key so a retry never records twice, stops at the first network failure, and drops anything the server rejected for good. Each table module opens with its written conflict rule: readings are append only, medicine events are last writer wins by device time, the care plan is server wins. A referral is never shown as confirmed until the clinic confirms it. Signing out wipes the local store.
+`apps/mobile` is the patient's app: five tabs with icons (Today, Medicines, Readings, Check-in and Care) and a profile screen behind the avatar. It is offline first. Every reading is written to a local SQLCipher-encrypted SQLite database first (a 32-byte key generated on the device and kept in the secure store) and queued in an outbox; the outbox flushes oldest first when the network is back, uses the reading's own id as the idempotency key so a retry never records twice, stops at the first network failure, and drops anything the server rejected for good. Each table module opens with its written conflict rule: readings are append only, medicine events are last writer wins by device time, the care plan is server wins. A referral is never shown as confirmed until the clinic confirms it. Signing out wipes the local store.
 
 Red flags are checked on the device before anything else: systolic at or above 180 or diastolic at or above 120, glucose under 3.0 or over 25 mmol/L, pulse under 40 or over 130 show an emergency banner that tells the patient to call 911 or the care team and never reach any assistant. The rules are a pure function with their own tests. The same ink and coral tokens drive both colour schemes through the React Native build of `apps/design-tokens`, and every screen carries the synthetic data label.
 
 <table>
 <tr>
-<td><img src=".github/readme/08-mobile-app/01-today-light.jpg" alt="Today screen in light mode: medicines due, latest blood pressure, weight and pulse cards, and open items showing all readings sent" width="260"></td>
-<td><img src=".github/readme/08-mobile-app/02-readings-light.jpg" alt="Readings screen in light mode: record a reading form and the history list" width="260"></td>
-<td><img src=".github/readme/08-mobile-app/03-medicines-light.jpg" alt="Medicine screen in light mode: each medicine with dose, times and taken or missed actions, warfarin tagged high risk" width="260"></td>
+<td><img src=".github/readme/08-mobile-app/01-today-light.jpg" alt="Today screen in light mode: the synthetic data tag, the dose due now with Taken and Missed, doses taken so far, and the latest blood pressure, pulse and weight cards; tab bar with icons" width="260"></td>
+<td><img src=".github/readme/08-mobile-app/02-medicines-light.jpg" alt="Medicines screen in light mode: furosemide and warfarin with each dose time, Taken and Missed, and warfarin tagged that the care team decides on missed doses" width="260"></td>
+<td><img src=".github/readme/08-mobile-app/03-readings-light.jpg" alt="Readings screen in light mode: blood pressure, pulse, glucose and weight choices, the entry form and the history marked sent" width="260"></td>
 </tr>
 <tr>
-<td><img src=".github/readme/08-mobile-app/04-today-dark.jpg" alt="Today screen in dark mode, the same layout inverted to ink with the coral accent" width="260"></td>
-<td><img src=".github/readme/08-mobile-app/05-readings-dark.jpg" alt="Readings screen in dark mode" width="260"></td>
-<td><img src=".github/readme/08-mobile-app/06-medicines-dark.jpg" alt="Medicine screen in dark mode" width="260"></td>
+<td><img src=".github/readme/08-mobile-app/04-check-in-light.jpg" alt="Check-in screen in light mode: how do you feel compared with last week, three symptom switches and an optional note" width="260"></td>
+<td><img src=".github/readme/08-mobile-app/05-care-light.jpg" alt="Care screen in light mode: open flagged results with their progress from care team alerted to closed, and referrals" width="260"></td>
+<td><img src=".github/readme/08-mobile-app/06-today-dark.jpg" alt="Today screen in dark mode, the same layout on ink with the coral accent" width="260"></td>
 </tr>
 </table>
 
-Tests: 27 Jest tests over the red-flag rules, medicines-due logic, the outbox queue and the conflict rules, plus a TypeScript check, run by `make test-mobile` and in CI without a device. A Maestro flow records a reading in airplane mode, checks it is waiting to send with no emergency banner, then syncs it. The screenshots come from the web export of the same code rendered at phone size with the gateway mocked.
+Tests: 43 Jest tests over the red-flag rules, medicines-due logic, the outbox queue and the conflict rules, plus a TypeScript check, run by `make test-mobile` and in CI without a device. A Maestro flow records a reading in airplane mode, checks it is waiting to send with no emergency banner, then syncs it. The screenshots come from the web export of the same code rendered at phone size with the gateway mocked.
 
 Principles applied: the device is a data store, so it holds the minimum, encrypts it and wipes it; a write is local first and idempotent on retry; every synced table states its conflict rule in code, not in a wiki.
 
@@ -779,15 +779,112 @@ This is the detector's main weakness in one picture. It compares each gap with t
 
 </details>
 
+<details>
+<summary><strong>17b. Biosignals service</strong>: the lab's gate and beat scorer behind an API, rules set the priority, Claude writes one checked sentence from numbers only</summary>
+
+`services/biosignals` (FastAPI, SQLAlchemy, Alembic, its own Postgres database with row-level security by care team) takes one ECG recording, runs the lab's quality gate and the ONNX beat scorer, and stores numbers only: never the samples. A small LangGraph graph then triages it.
+
+```mermaid
+flowchart LR
+  R[Recording] --> G{Quality gate}
+  G -- refused --> P1[Priority: repeat]
+  G -- readable --> S[Heart rate and beat scores]
+  S --> Rules[Rules set the priority]
+  Rules --> F[Facts: numbers only]
+  F --> C[Claude writes one sentence]
+  C --> V{Checked: one sentence, numbers from the facts, no diagnosis words}
+  V -- passes --> Done[Stored with the priority]
+  V -- fails --> T[Rule text used instead] --> Done
+```
+
+- **The model never decides.** Thresholds a clinician can read set the priority (urgent, soon, routine, repeat). Claude only explains it, and a sentence that names a number not in the facts, or uses a word such as "diagnosis", is replaced by the rule text (EC-BIO-009).
+- **What the model sees.** Heart rate, beat counts, the share of flagged beats and the priority. No patient id, staff id, name, date or sample is sent, and a test checks the prompt for them. The call goes to Claude through Anthropic's API with US-only processing and a 120-token cap. It is traced in LangSmith when a key is set, and each call is logged to `ai_events` with token counts only.
+- **Refused before processing.** More than ten minutes of samples, or any NaN or infinity, is a 422 that names the field and never echoes the input (EC-BIO-007). An unreadable recording gets priority "repeat" and its numbers are never used (EC-BIO-008).
+
+`make bio-service-test` runs the API and triage tests with no key and no network.
+
+<img src=".github/readme/17b-biosignals-service/01-service-tests.jpg" alt="Terminal: all 14 biosignals service tests pass, including EC-BIO-007 (a non-finite recording refused before processing), EC-BIO-008 (an unusable recording never triaged on numbers) and EC-BIO-009 (the model cannot change the priority)" width="820">
+
+</details>
+
+<details>
+<summary><strong>18. CareLoop Connector</strong>: a second MCP server for Epic's AI assistants, four read-only tools, the patient from the open chart only</summary>
+
+Epic's AI assistants call outside apps over MCP. The Connector is that outside app: `/connector/mcp` on `epic-integration`, sharing one MCP registration with the Epic FHIR MCP server but offering a different tool set per path.
+
+| Tool | Answers |
+| --- | --- |
+| `careloop_care_gaps` | Open care gaps, evaluated from a live Epic read with the same rules as the CDS Hooks cards |
+| `careloop_latest_readings` | The latest blood pressure, weight, glucose and heart rate from the last 30 days |
+| `careloop_open_referrals` | Open referral and abnormal-result cases with their priority |
+| `careloop_between_visit_summary` | Reading ranges, open alerts, cases, referrals and gaps in one answer |
+
+- **No tool takes a patient argument.** The patient comes from the chart Epic has open (`X-Epic-Patient-Id`), mapped through `epic_links`. A token issued for one chart cannot read another (EC-CON-002), and two CareLoop patients linked to one Epic record answer "unlinked" rather than guess (EC-CON-003).
+- **Partial answers say so.** If readings, care coordination or Epic is down, the answer is marked incomplete instead of silently missing a section (EC-CON-004).
+- **No identifiers in answers.** Every answer is checked in tests for the patient's ids.
+
+<img src=".github/readme/18-epic-connector/01-connector-tests.jpg" alt="Terminal: the Connector tests pass, including EC-CON-001 to EC-CON-004; the MCP run shows 13 tests, 0 failed" width="820">
+
+</details>
+
+<details>
+<summary><strong>19. Verified clinician licences</strong>: a clinician approves an AI result only with a verified credential presentation</summary>
+
+`ledger-gateway` checks a clinician's licence before an approval reaches the ledger. The check sits behind an interface whose three calls match Entra Verified ID's Request Service API: offer issuance, request a presentation, read the verified presentation. Today it runs against a fake; the live setup is Fiona's step.
+
+- An approval without a completed presentation is refused with 403 and nothing is written (EC-VID-001).
+- An expired or revoked licence does not verify (EC-VID-002).
+- Each presentation backs one approval, so a captured request id cannot be replayed (EC-VID-003).
+- The ledger stores the SHA-256 of the credential id, never a name or licence number.
+
+<img src=".github/readme/19-verified-credentials/01-ledger-gateway-tests.jpg" alt="Terminal: all 20 ledger-gateway tests pass, including EC-VID-001 and EC-VID-002 for licence checks and EC-LED-009 and EC-LED-010 for erasure and salted hashes" width="820">
+
+</details>
+
+<details>
+<summary><strong>22 to 26. Care network ledger</strong>: consent, referral and AI provenance chaincode, and the gateway every service uses, tested without a network</summary>
+
+`ledger/chaincode` holds three TypeScript contracts (fabric-contract-api 2.5) for four organisations: a hospital, a specialist clinic, an imaging centre and a pharmacy. `make chain` builds them and runs the unit tests against a fake world state.
+
+| Contract | What it records | Rules it enforces |
+| --- | --- | --- |
+| `consent` | Grant and revoke per patient, purpose and recipient organisation | Only the custodian organisation may change a consent; no record means no; a replayed grant changes nothing |
+| `referral` | sent, accepted, seen, closed between two organisations | Only the side allowed may make each move; the pointer to the off-chain record goes to a private data collection the two organisations share |
+| `provenance` | Model, dataset, input and output hashes for every Imaging and Biosignals result, and the clinician's approval | Written once, approved once; verification recomputes the output hash and says whether it still matches |
+
+```mermaid
+sequenceDiagram
+  participant S as A CareLoop service
+  participant L as ledger-gateway
+  participant DB as Salt store (Postgres)
+  participant C as Ledger (consent contract)
+  S->>L: may data for this patient go to the specialist clinic for a referral?
+  L->>DB: salt for this patient id
+  DB-->>L: salt, or none
+  L->>C: IsAllowed(SHA-256(salt + id), referral, SpecialistClinicMSP)
+  C-->>L: true or false
+  L-->>S: allowed or not
+```
+
+- **Only hashes go on the ledger.** Each patient has a random salt held only by `ledger-gateway`; the ledger sees `SHA-256(salt + patient id)`. Deleting the salt is how erasure works: the hashes stay, but nothing links them to the patient and no consent matches again (EC-LED-009, EC-LED-010).
+- **The organisation comes from identity, not from a request.** On Fabric it is the submitter's certificate; in `ledger-gateway` it is the instance's configured MSP id.
+- **`ledger-gateway` is internal.** It has no route on the public gateway, because its calls change consent and erase links.
+- **Not run yet.** No Fabric peer, CA or orderer has been started. `ledger-gateway` uses an in-memory ledger with the same rules, tested case by case against the chaincode's edge cases. The Fabric Gateway client is the second implementation, added with the network.
+
+<img src=".github/readme/22-care-network-ledger/01-chaincode-tests.jpg" alt="Terminal: make chain runs the consent, provenance and referral contract tests, 17 passed in 3 files" width="820">
+
+</details>
+
 ## Future work
 
-Designed in this repository's plans but not built before the project closed on 12 December 2026:
+Designed in this repository's plans and not yet built, or built and tested but not yet deployed:
 
-- **Biosignals service and triage agent**: the lab's ONNX scorer behind a Python service fed by MQTT device data, and a LangGraph triage agent that sorts device alerts for the care-team worklist with a clinician approval step.
-- **CareLoop Connector**: a second MCP server exposing care gaps, latest readings, open referrals and between-visit summaries to Epic's AI assistants, read-only first.
-- **Entra Verified ID**: clinician licences as verifiable credentials, checked before a clinician can approve a result. The tenant is onboarded and the issuer's Key Vault is defined in Terraform; the issuer authority and its did:web domain are not yet live.
+- **Biosignals on AKS and into the worklist**: the `biosignals` service runs in Docker Compose; its chart exists but is not in the Argo CD list yet, and a triaged recording does not yet raise a worklist case. MQTT device ingest is not built.
+- **CareLoop Connector with a real Epic context**: the Connector is tested with a mock MCP client and the `X-Epic-Patient-Id` header. Epic's Agent Factory contract (how the patient context and token arrive) is confirmed only from the public documentation, so the header mapping may change once Epic grants test access.
+- **Entra Verified ID, live**: `ledger-gateway` checks clinician licences through an interface that runs against a fake today. The live implementation needs the issuer authority, the credential type, an app registration and a public callback, which are Fiona's steps.
+- **Fabric network and Caliper**: the consent, referral and provenance chaincode and `ledger-gateway` are built and tested without a network. Peers, Fabric CAs, the Raft orderer, endorsement failure tests and Caliper benchmarks are not run yet, and `ledger-gateway` uses an in-memory ledger.
+- **Foundry Toolbox, and EHRbase, openFHIR, Neo4j and Hermes on AKS**: these run on a laptop only.
 - **Operations hardening**: SLOs with burn-rate alerts, golden-signal dashboards, synthetic monitoring, chaos tests and runbooks.
-- **Care network ledger (v4)**: a Hyperledger Fabric network across a hospital, a specialist clinic, an imaging centre and a pharmacy, with consent, referral and AI provenance chaincode.
 
 ## Branches and releases
 
@@ -804,6 +901,12 @@ Release [`demo-2026-12-11`](https://github.com/FionaMich/careloop/releases/tag/d
 [![Three-minute Imaging Lab demo: quality rules, the PatchCore safety gate, the classifier and lung U-Net with their measured results, and a real upload on AKS that the gate routes to a person](.github/readme/13-imaging-lab/07-demo-video.jpg)](https://github.com/FionaMich/careloop/releases/download/demo-2026-12-11-imaging/careloop-v2-imaging-demo-2026-12-11.mp4)
 
 Release [`demo-2026-12-11-imaging`](https://github.com/FionaMich/careloop/releases/tag/demo-2026-12-11-imaging). Three minutes, narrated. Every number comes from `labs/imaging/results/`, and the sensitivity of 0.87 is shown as a miss against its 0.90 target rather than rounded up. The service scene is a real upload to the imaging service on AKS: the synthetic film passes the quality rules, the gate scores it 47.95 against a threshold of 33.63, the classifier never runs, and the result still names each model and the hash of its weights.
+
+### Demo video: CareLoop v4 care network (12 December 2026)
+
+[![Two-minute care network demo: the CareLoop Connector's four read-only tools, the biosignals service where rules decide and the model only explains, the consent, referral and AI provenance contracts with their 17 tests, and approvals that need a verified licence](.github/readme/22-care-network-ledger/02-demo-video.jpg)](https://github.com/FionaMich/careloop/releases/download/demo-2026-12-12-network/careloop-v4-network-demo-2026-12-12.mp4)
+
+Release [`demo-2026-12-12-network`](https://github.com/FionaMich/careloop/releases/tag/demo-2026-12-12-network). Two minutes, narrated. Every terminal is real test output from 12 December 2026, with long test names shortened to fit. It says plainly what runs against a stand-in: the ledger rules run without a Fabric network, and licence checks run against a fake in place of Entra Verified ID.
 
 ### Demo video: CareLoop v3 Biosignals Lab (12 December 2026)
 

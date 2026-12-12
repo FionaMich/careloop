@@ -44,10 +44,14 @@ public static class CareCoordinationApi
     }
 
     // With no state filter the worklist shows live cases only; ask for Closed explicitly to see history.
-    private static async Task<List<CaseView>> Worklist(CareCoordinationDb db, CareTier? tier, string? programme, CaseState[]? state, CancellationToken ct)
+    private static async Task<List<CaseView>> Worklist(CareCoordinationDb db, CareTier? tier, string? programme, CaseState[]? state, Guid? patientId, CancellationToken ct)
     {
         CaseState[] states = state is { Length: > 0 } ? state : [CaseState.Open, CaseState.InProgress];
         var query = db.Cases.AsNoTracking().Where(c => states.Contains(c.State));
+        if (patientId is { } id)
+        {
+            query = query.Where(c => c.PatientId == id);
+        }
         if (tier is { } t)
         {
             query = query.Where(c => db.PatientContexts.Any(p => p.PatientId == c.PatientId && p.Tier == t));

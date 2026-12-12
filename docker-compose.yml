@@ -13,6 +13,8 @@ x-epic-integration-env: &epic-integration-env
   Epic__ClientId: 6a3c23e8-e3be-4e3a-b2d5-7acc490fb547
   Epic__RedirectUri: http://localhost:5173/smart/callback
   Epic__Polling__Enabled: "false"
+  # The CareLoop Connector reads readings and cases through the gateway (ADR 0016).
+  Connector__GatewayBaseUrl: http://gateway:8080
   # CDS Hooks: the public CDS Hooks sandbox is the only trusted caller locally; Epic's issuer and JWKS are added per deployment.
   CdsHooks__PublicBaseUrl: http://localhost:8080
   CdsHooks__TrustedClients__0__Issuer: https://sandbox.cds-hooks.org
@@ -62,6 +64,16 @@ x-readings-env: &readings-env
   OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
   CANARY_VALUES: ""
 
+x-ledger-gateway-env: &ledger-gateway-env
+  ASPNETCORE_ENVIRONMENT: Development
+  ConnectionStrings__Database: Host=postgres;Database=ledger_gateway;Username=ledger_gateway_app_rw;Password=ledger_gateway_app_local
+  ConnectionStrings__Migrations: Host=postgres;Database=ledger_gateway;Username=ledger_gateway_migrator;Password=ledger_gateway_migrator_local
+  RABBITMQ__URI: amqp://guest:guest@rabbitmq:5672
+  MigrateOnStartup: "true"
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+  CANARY_VALUES: ""
+  Ledger__Msp: HospitalMSP  # in-memory ledger and fake Verified ID until the Fabric network exists (ADR 0018, ADR 0019)
+
 x-imaging-env: &imaging-env
   IMAGING_ENVIRONMENT: Development
   IMAGING_DATABASE_URL: postgresql+asyncpg://imaging_migrator:imaging_migrator_local@postgres:5432/imaging
@@ -70,6 +82,12 @@ x-imaging-env: &imaging-env
   IMAGING_QUEUE_NAME: imaging.studies
   IMAGING_MODELS_DIR: /models
   IMAGING_MIGRATE_ON_STARTUP: "true"
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+
+x-biosignals-env: &biosignals-env
+  BIOSIGNALS_ENVIRONMENT: Development
+  BIOSIGNALS_DATABASE_URL: postgresql+asyncpg://biosignals_migrator:biosignals_migrator_local@postgres:5432/biosignals
+  BIOSIGNALS_MIGRATE_ON_STARTUP: "true"
   OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
 
 x-care-coordination-env: &care-coordination-env
@@ -88,7 +106,7 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres_local
       # One database and one pair of logins per service; add a service here when it gets a database.
-      SERVICE_DATABASES: care_record readings care_coordination epic_integration assistant imaging
+      SERVICE_DATABASES: care_record readings care_coordination epic_integration assistant imaging biosignals ledger_gateway
     volumes:
       - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
       - ./infra/postgres/service-roles.sql:/sql/service-roles.sql:ro
@@ -248,6 +266,24 @@ services:
       otel-collector:
         condition: service_started
 
+  # Internal only: no route on the public gateway, because its writes (consent, erasure) are service-to-service.
+  ledger-gateway:
+    restart: on-failure
+    build:
+      context: .
+      dockerfile: services/ledger-gateway/Dockerfile
+    image: careloop/ledger-gateway:local
+    environment: *ledger-gateway-env
+    ports:
+      - "8088:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      otel-collector:
+        condition: service_started
+
   care-coordination:
     restart: on-failure  # a service that starts while Postgres is still recovering exits on 57P03; this retries it
     build:
@@ -299,6 +335,21 @@ services:
       imaging:
         condition: service_started
 
+  biosignals:
+    restart: on-failure  # a service that starts while Postgres is still recovering exits on 57P03; this retries it
+    build:
+      context: .
+      dockerfile: services/biosignals/Dockerfile
+    image: careloop/biosignals:local
+    environment: *biosignals-env
+    ports:
+      - "8087:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      otel-collector:
+        condition: service_started
+
   gateway:
     restart: on-failure  # a service that starts while Postgres is still recovering exits on 57P03; this retries it
     build:
@@ -317,6 +368,7 @@ services:
       - epic-integration
       - assistant
       - imaging
+      - biosignals
 
   seed:
     image: careloop/care-record:local

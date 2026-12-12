@@ -4,7 +4,7 @@ SHELL := /bin/bash
 DOTNET ?= $(shell command -v dotnet 2>/dev/null || echo $(HOME)/.dotnet/dotnet)
 COMPOSE := docker compose
 
-.PHONY: help lab-test lab-data bio-test bio-data bio-train imaging-test imaging-models-push imaging-key load-imaging load-imaging-aks interview ollama-pull power-schema power-sync power-export power-pcf power-theme new-service test-template up down seed seed-cohort test test-edge test-e2e test-contract eval chaos load load-aks assistant-key cluster-up screenshots chain chain-bench deploy destroy test-all build mobile test-mobile
+.PHONY: help lab-test lab-data bio-test bio-service-test bio-data bio-train imaging-test imaging-models-push imaging-key load-imaging load-imaging-aks interview ollama-pull power-schema power-sync power-export power-pcf power-theme new-service test-template up down seed seed-cohort test test-edge test-e2e test-contract eval chaos load load-aks assistant-key cluster-up screenshots chain chain-bench deploy destroy test-all build mobile test-mobile
 
 help: ## List commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -127,8 +127,11 @@ cluster-up: ## Local kind cluster with Tilt
 screenshots: test-e2e ## Capture README screenshots from the end-to-end tests (written to .github/readme/08-web-app/)
 	@ls .github/readme/08-web-app/
 
-chain chain-bench: ## Fabric network (CareLoop v4, after the MVP)
-	@echo "after the MVP"; exit 0
+chain: ## Build and unit-test the consent, referral and provenance chaincode (no Fabric network yet)
+	cd ledger/chaincode && npm ci && npm run build && npm test
+
+chain-bench: ## Caliper benchmarks need the Fabric network (future work)
+	@echo "Caliper needs a running Fabric network; see README Future work"; exit 0
 
 deploy: ## Run the deploy workflow by hand (Terraform apply, signed images, tags to deploy/); approve the production gate on GitHub
 	gh workflow run deploy.yml --ref main
@@ -170,6 +173,9 @@ lab-test: ## Imaging Lab unit and edge-case tests (labs/imaging, uv, CPU only, n
 
 bio-test: ## Biosignals Lab unit and edge-case tests (labs/biosignals, uv, CPU only, synthetic signals, no dataset needed)
 	cd labs/biosignals && (test -d .venv || uv sync --extra dev) && .venv/bin/python -m pytest
+
+bio-service-test: ## Biosignals service API and triage tests (SQLite, no model call, no key needed)
+	cd services/biosignals && uv run --extra dev pytest -q
 
 bio-data: ## Download MIT-BIH, BIDMC and UCI HAR (licences in labs/biosignals/data/LICENCES.md)
 	cd labs/biosignals && .venv/bin/biosignals-lab download

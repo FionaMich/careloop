@@ -42,11 +42,18 @@ EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CareLoop.EpicIntegration", "services\epic-integration\src\CareLoop.EpicIntegration\CareLoop.EpicIntegration.csproj", "{7C577DD7-3AEA-487C-8129-085EAB51B7EF}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CareLoop.EpicIntegration.Tests", "services\epic-integration\tests\CareLoop.EpicIntegration.Tests\CareLoop.EpicIntegration.Tests.csproj", "{2AE1726D-BFDC-44C5-8586-2ED74EF004DE}"
+EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "assistant", "assistant", "{08A88029-736F-08CD-38F8-20A18CCAC9ED}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CareLoop.Assistant", "services\assistant\src\CareLoop.Assistant\CareLoop.Assistant.csproj", "{B4662F27-F3E6-4802-8774-930B52879333}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CareLoop.Assistant.Tests", "services\assistant\tests\CareLoop.Assistant.Tests\CareLoop.Assistant.Tests.csproj", "{EBF788F7-806C-4530-AB43-4DA01042B820}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "ledger-gateway", "ledger-gateway", "{C8592E07-1A17-F124-6BA0-9E0AA9ED436E}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CareLoop.LedgerGateway", "services\ledger-gateway\src\CareLoop.LedgerGateway\CareLoop.LedgerGateway.csproj", "{5FEA1849-1795-4760-B47A-C89F428847BF}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CareLoop.LedgerGateway.Tests", "services\ledger-gateway\tests\CareLoop.LedgerGateway.Tests\CareLoop.LedgerGateway.Tests.csproj", "{0F5D8C86-A0ED-4313-8D9C-E4E7557D8D03}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -226,6 +233,30 @@ Global
 		{EBF788F7-806C-4530-AB43-4DA01042B820}.Release|x64.Build.0 = Release|Any CPU
 		{EBF788F7-806C-4530-AB43-4DA01042B820}.Release|x86.ActiveCfg = Release|Any CPU
 		{EBF788F7-806C-4530-AB43-4DA01042B820}.Release|x86.Build.0 = Release|Any CPU
+		{5FEA1849-1795-4760-B47A-C89F428847BF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5FEA1849-1795-4760-B47A-C89F428847BF}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5FEA1849-1795-4760-B47A-C89F428847BF}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{5FEA1849-1795-4760-B47A-C89F428847BF}.Debug|x64.Build.0 = Debug|Any CPU
+		{5FEA1849-1795-4760-B47A-C89F428847BF}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{5FEA1849-1795-4760-B47A-C89F428847BF}.Debug|x86.Build.0 = Debug|Any CPU
+		{5FEA1849-1795-4760-B47A-C89F428847BF}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5FEA1849-1795-4760-B47A-C89F428847BF}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5FEA1849-1795-4760-B47A-C89F428847BF}.Release|x64.ActiveCfg = Release|Any CPU
+		{5FEA1849-1795-4760-B47A-C89F428847BF}.Release|x64.Build.0 = Release|Any CPU
+		{5FEA1849-1795-4760-B47A-C89F428847BF}.Release|x86.ActiveCfg = Release|Any CPU
+		{5FEA1849-1795-4760-B47A-C89F428847BF}.Release|x86.Build.0 = Release|Any CPU
+		{0F5D8C86-A0ED-4313-8D9C-E4E7557D8D03}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{0F5D8C86-A0ED-4313-8D9C-E4E7557D8D03}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{0F5D8C86-A0ED-4313-8D9C-E4E7557D8D03}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{0F5D8C86-A0ED-4313-8D9C-E4E7557D8D03}.Debug|x64.Build.0 = Debug|Any CPU
+		{0F5D8C86-A0ED-4313-8D9C-E4E7557D8D03}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{0F5D8C86-A0ED-4313-8D9C-E4E7557D8D03}.Debug|x86.Build.0 = Debug|Any CPU
+		{0F5D8C86-A0ED-4313-8D9C-E4E7557D8D03}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{0F5D8C86-A0ED-4313-8D9C-E4E7557D8D03}.Release|Any CPU.Build.0 = Release|Any CPU
+		{0F5D8C86-A0ED-4313-8D9C-E4E7557D8D03}.Release|x64.ActiveCfg = Release|Any CPU
+		{0F5D8C86-A0ED-4313-8D9C-E4E7557D8D03}.Release|x64.Build.0 = Release|Any CPU
+		{0F5D8C86-A0ED-4313-8D9C-E4E7557D8D03}.Release|x86.ActiveCfg = Release|Any CPU
+		{0F5D8C86-A0ED-4313-8D9C-E4E7557D8D03}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -247,5 +278,7 @@ Global
 		{2AE1726D-BFDC-44C5-8586-2ED74EF004DE} = {8E7EB79A-4361-71C2-4BDC-82BACA46460C}
 		{B4662F27-F3E6-4802-8774-930B52879333} = {08A88029-736F-08CD-38F8-20A18CCAC9ED}
 		{EBF788F7-806C-4530-AB43-4DA01042B820} = {08A88029-736F-08CD-38F8-20A18CCAC9ED}
+		{5FEA1849-1795-4760-B47A-C89F428847BF} = {C8592E07-1A17-F124-6BA0-9E0AA9ED436E}
+		{0F5D8C86-A0ED-4313-8D9C-E4E7557D8D03} = {C8592E07-1A17-F124-6BA0-9E0AA9ED436E}
 	EndGlobalSection
 EndGlobal
