@@ -12,3 +12,7 @@ config:
   ConnectionStrings__Database: "Host=psql-careloop-dev-cus-8a56.postgres.database.azure.com;Database=care-coordination;Username=id-care-coordination-careloop-dev-cus;SslMode=Require"
   ServiceBus__Namespace: sbns-careloop-dev-cus-8a56.servicebus.windows.net
   MigrateOnStartup: "true"
+# Idle use is about 3m CPU; reserving 100m left no room for a rolling update on the two dev nodes. Limits are unchanged.
+resources:
+  requests:
+    cpu: 25m
