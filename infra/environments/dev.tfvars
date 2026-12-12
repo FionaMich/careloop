@@ -27,3 +27,8 @@ user_pool_max_count = 1
 # Add your workstation's public IP as "x.x.x.x/32" to reach the Kubernetes API and put secrets in Key Vault.
 api_authorized_ip_ranges = []
 key_vault_allowed_ips    = []
+
+# Verified ID (section 19): the administrator who creates the signing key, and the tenant's
+# "Verifiable Credentials Service" principal. Object IDs, not secrets.
+verified_id_admin_object_id   = "c4a41110-e2f6-4683-b215-abb3a7dee457"
+verified_id_service_object_id = "3c3fa226-3e0a-4b76-beb6-83e1900edc6e"
