@@ -90,6 +90,86 @@ public sealed class SmartLaunchTests(IntegrationFixture fixture)
     }
 
     [Fact]
+    public async Task Standalone_launch_links_the_chosen_Epic_patient_once_Epic_lets_the_token_read_that_chart()
+    {
+        using var client = fixture.Client();
+        var patientId = Guid.NewGuid();
+        var epicId = fixture.Epic.NewPatient(tokenNamesPatient: false);
+        var reads = fixture.Epic.Calls($"/fhir/Patient/{epicId}");
+        var authorize = await client.GetAsync($"/v1/smart/authorize?patientId={patientId}&iss={Uri.EscapeDataString(fixture.Epic.Issuer)}&epicPatient={epicId}", Ct);
+        var state = QueryHelpers.ParseQuery(authorize.Headers.Location!.Query)["state"];
+
+        var callback = await client.GetAsync($"/v1/smart/callback?code={FakeEpic.Code(epicId)}&state={state}", Ct);
+
+        Assert.Equal(HttpStatusCode.OK, callback.StatusCode);
+        Assert.Equal(epicId, (await callback.Content.ReadFromJsonAsync<LinkView>(Json, Ct))!.EpicPatientId);
+        Assert.Equal(reads + 1, fixture.Epic.Calls($"/fhir/Patient/{epicId}"));
+    }
+
+    [Fact]
+    [Trait("Category", "EdgeCase")]
+    public async Task EC_EPIC_005_standalone_launch_refuses_to_link_a_chosen_patient_whose_chart_Epic_will_not_open()
+    {
+        using var client = fixture.Client();
+        var patientId = Guid.NewGuid();
+        var epicId = fixture.Epic.NewPatient(tokenNamesPatient: false);
+        fixture.Epic.Forbid($"/fhir/Patient/{epicId}");
+        var authorize = await client.GetAsync($"/v1/smart/authorize?patientId={patientId}&iss={Uri.EscapeDataString(fixture.Epic.Issuer)}&epicPatient={epicId}", Ct);
+        var state = QueryHelpers.ParseQuery(authorize.Headers.Location!.Query)["state"];
+
+        var callback = await client.GetAsync($"/v1/smart/callback?code={FakeEpic.Code(epicId)}&state={state}", Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, callback.StatusCode);
+        Assert.Equal("Epic did not confirm access", (await callback.ReadProblemAsync()).GetProperty("title").GetString());
+        Assert.False(await fixture.QueryAsync(db => db.EpicLinks.AnyAsync(l => l.PatientId == patientId, Ct)));
+    }
+
+    [Fact]
+    [Trait("Category", "EdgeCase")]
+    public async Task EC_EPIC_006_standalone_launch_with_no_chosen_patient_and_none_in_the_token_is_refused_and_logged_without_secrets()
+    {
+        using var client = fixture.Client();
+        var epicId = fixture.Epic.NewPatient(tokenNamesPatient: false);
+        var authorize = await client.GetAsync($"/v1/smart/authorize?patientId={Guid.NewGuid()}&iss={Uri.EscapeDataString(fixture.Epic.Issuer)}", Ct);
+        var state = QueryHelpers.ParseQuery(authorize.Headers.Location!.Query)["state"];
+
+        var callback = await client.GetAsync($"/v1/smart/callback?code={FakeEpic.Code(epicId)}&state={state}", Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, callback.StatusCode);
+        Assert.Contains(fixture.ExportedLogs, line => line.Contains("token response names no patient"));
+        Assert.DoesNotContain(fixture.ExportedLogs, line => line.Contains(FakeEpic.AccessToken(epicId)) || line.Contains(FakeEpic.Code(epicId)));
+    }
+
+    [Fact]
+    public async Task Standalone_launch_closes_the_session_when_Epic_is_unavailable_for_the_access_check()
+    {
+        using var client = fixture.Client();
+        var epicId = fixture.Epic.NewPatient(tokenNamesPatient: false);
+        fixture.Epic.Server.Given(FakeEpic.Get($"/fhir/Patient/{epicId}")).AtPriority(1).RespondWith(fixture.Epic.Outcome(500));
+        var authorize = await client.GetAsync($"/v1/smart/authorize?patientId={Guid.NewGuid()}&iss={Uri.EscapeDataString(fixture.Epic.Issuer)}&epicPatient={epicId}", Ct);
+        var state = QueryHelpers.ParseQuery(authorize.Headers.Location!.Query)["state"].ToString();
+
+        var callback = await client.GetAsync($"/v1/smart/callback?code={FakeEpic.Code(epicId)}&state={state}", Ct);
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, callback.StatusCode);
+        Assert.NotNull((await fixture.QueryAsync(db => db.SmartSessions.SingleAsync(s => s.State == state, Ct))).CompletedAt);
+    }
+
+    [Theory]
+    [InlineData("has space")]
+    [InlineData("../Patient")]
+    [InlineData("an-id-that-is-far-too-long-to-be-a-fhir-resource-id-because-fhir-caps-it-at-64")]
+    public async Task Authorize_refuses_an_Epic_patient_id_that_is_not_a_FHIR_id(string epicPatient)
+    {
+        using var client = fixture.Client();
+
+        var response = await client.GetAsync($"/v1/smart/authorize?patientId={Guid.NewGuid()}&iss={Uri.EscapeDataString(fixture.Epic.Issuer)}&epicPatient={Uri.EscapeDataString(epicPatient)}", Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.True((await response.ReadProblemAsync()).GetProperty("errors").TryGetProperty("epicPatient", out _));
+    }
+
+    [Fact]
     public async Task A_state_that_was_already_used_or_never_issued_is_refused()
     {
         using var client = fixture.Client();

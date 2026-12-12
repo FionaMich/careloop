@@ -337,6 +337,25 @@ services:
       readings:
         condition: service_healthy
 
+  # The 1,000-person synthetic cohort and a year of its cases for the journey chart. Both are idempotent.
+  seed-cohort:
+    image: careloop/care-record:local
+    profiles: [seed]
+    command: ["--seed-cohort"]
+    environment: *care-record-env
+    depends_on:
+      care-record:
+        condition: service_healthy
+
+  seed-cohort-cases:
+    image: careloop/care-coordination:local
+    profiles: [seed]
+    command: ["--seed-cohort"]
+    environment: *care-coordination-env
+    depends_on:
+      care-coordination:
+        condition: service_healthy
+
 volumes:
   ehrbase-data:
   imaging-studies:

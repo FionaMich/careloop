@@ -1,4 +1,5 @@
-import type { Alert, StoredReview, Case, EpicSummary, JourneyLink, JourneyNode, JourneySankey, JourneyStage, Medicine, Patient, Reading } from '../api';
+import type { Alert, StoredReview, Case, EpicSummary, JourneyNode, JourneyPath, JourneySankey, JourneyStage, Medicine, Patient, Reading } from '../api';
+import { flowFrom } from '../journeyFlow';
 
 // Named synthetic personas, the same ones the care-record seeder loads. Ids here are fixed for the fixtures only;
 // the seeder draws its own from its seed.
@@ -51,55 +52,110 @@ export const cases: Case[] = [
     reasons: [{ id: 'r4', kind: 'ReferralOverdue', sourceId: 'ref-1', code: 'retinal-screening-overdue', observedAt: day(6, 9), alertClosed: false, acknowledged: false }] },
 ];
 
-// Synthetic caseload for the journey chart: one row per path, with how many days ago those cases opened and how many there were.
-// The builder mirrors care-coordination's JourneyFlows, so the mock stays consistent (every node equals the sum of its links).
-const stages: JourneyStage[] = ['programme', 'reason', 'priority', 'state'];
-const priorityRank: Record<string, number> = { Urgent: 0, High: 1, Medium: 2, Low: 3 };
-const journeys: [programme: string, reason: string, priority: string, state: string, outcome: string | null, daysAgo: number, count: number][] = [
-  ['Hypertension', 'AlertRaised', 'Urgent', 'Closed', 'alerts_resolved', 12, 14],
-  ['Hypertension', 'AlertRaised', 'High', 'InProgress', null, 5, 11],
-  ['Hypertension', 'AlertRaised', 'High', 'Closed', 'alerts_resolved', 40, 9],
-  ['Hypertension', 'MissedCheckIn', 'Medium', 'Open', null, 3, 6],
-  ['Hypertension', 'MissedCheckIn', 'Low', 'Closed', 'no_action_needed', 70, 4],
-  ['Hypertension', 'ReferralOverdue', 'Medium', 'Closed', 'referral_completed', 140, 6],
-  ['Diabetes', 'AlertRaised', 'Medium', 'Open', null, 8, 7],
-  ['Diabetes', 'ReferralOverdue', 'Low', 'InProgress', null, 20, 8],
-  ['Diabetes', 'ReferralOverdue', 'Medium', 'Closed', 'referral_completed', 55, 10],
-  ['Diabetes', 'MissedCheckIn', 'Low', 'Open', null, 2, 5],
-  ['Diabetes', 'AlertRaised', 'Low', 'Closed', 'alerts_resolved', 200, 9],
-  ['HeartFailure', 'AlertRaised', 'Urgent', 'InProgress', null, 1, 9],
-  ['HeartFailure', 'AlertRaised', 'Urgent', 'Closed', 'alerts_resolved', 33, 12],
-  ['HeartFailure', 'AlertRaised', 'High', 'Closed', 'admitted', 60, 3],
-  ['HeartFailure', 'MissedCheckIn', 'High', 'Open', null, 6, 4],
-  ['HeartFailure', 'ReferralOverdue', 'Medium', 'InProgress', null, 80, 5],
-  ['HeartFailure', 'AlertRaised', 'Urgent', 'Closed', 'admitted', 300, 4],
-];
+// Synthetic cohort for the journey chart: 1,000 patients and a year of cases, drawn from a fixed seed with the same shape
+// as care-coordination's CohortBackfill (programme mix, tier, alert kind, PriorityRules, response time by priority).
+const stages: JourneyStage[] = ['programme', 'tier', 'reason', 'priority', 'contact', 'state'];
+const rank: Record<string, number> = {
+  'tier:High': 0, 'tier:Medium': 1, 'tier:Low': 2,
+  'priority:Urgent': 0, 'priority:High': 1, 'priority:Medium': 2, 'priority:Low': 3,
+  'contact:Within4Hours': 0, 'contact:SameDay': 1, 'contact:Within3Days': 2, 'contact:Over3Days': 3, 'contact:ClosedBeforeContact': 4, 'contact:AwaitingContact': 5,
+};
+const priorityRules: Record<string, Record<string, string>> = {
+  High: { BloodPressure: 'Urgent', Weight: 'Urgent', Glucose: 'High', HeartRate: 'High' },
+  Medium: { BloodPressure: 'High', Weight: 'High', Glucose: 'Medium', HeartRate: 'Medium' },
+  Low: { BloodPressure: 'Medium', Weight: 'Medium', Glucose: 'Low', HeartRate: 'Low' },
+};
+const kinds: Record<string, [string, number][]> = {
+  Hypertension: [['BloodPressure', 0.75], ['HeartRate', 0.15], ['Weight', 0.1]],
+  Diabetes: [['Glucose', 0.7], ['BloodPressure', 0.2], ['Weight', 0.1]],
+  HeartFailure: [['Weight', 0.5], ['HeartRate', 0.25], ['BloodPressure', 0.25]],
+};
+const outcomes: Record<string, [string, number][]> = {
+  Urgent: [['ESCALATED-GP', 0.45], ['RESOLVED-VISIT', 0.3], ['RESOLVED-CALL', 0.25]],
+  High: [['RESOLVED-CALL', 0.45], ['RESOLVED-VISIT', 0.25], ['ESCALATED-GP', 0.2], ['NO-ACTION-NEEDED', 0.1]],
+  Medium: [['RESOLVED-CALL', 0.55], ['NO-ACTION-NEEDED', 0.25], ['RESOLVED-VISIT', 0.15], ['ESCALATED-GP', 0.05]],
+  Low: [['RESOLVED-CALL', 0.45], ['NO-ACTION-NEEDED', 0.45], ['RESOLVED-VISIT', 0.1]],
+};
+const response: Record<string, [median: number, closedBeforeContact: number]> = { Urgent: [1.5, 0], High: [6, 0.03], Medium: [18, 0.08], Low: [40, 0.15] };
 
-export function journeySankey(days: number): JourneySankey {
-  const nodes = new Map<string, JourneyNode>();
-  const links = new Map<string, JourneyLink>();
-  let cases = 0;
-  for (const [programme, reason, priority, state, outcome, daysAgo, count] of journeys) {
-    if (daysAgo > days) continue;
-    cases += count;
-    const labels = [programme, reason, priority, state === 'Closed' && outcome ? `Closed: ${outcome}` : state];
-    const path = labels.map((label, i) => ({ id: `${stages[i]}:${label}`, stage: stages[i], label }));
-    path.forEach((p, i) => {
-      const node = nodes.get(p.id) ?? { ...p, value: 0 };
-      node.value += count;
-      nodes.set(p.id, node);
-      if (i === 0) return;
-      const key = `${path[i - 1].id}>${p.id}`;
-      const link = links.get(key) ?? { source: path[i - 1].id, target: p.id, value: 0 };
-      link.value += count;
-      links.set(key, link);
+function mulberry32(seed: number) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const pick = (r: () => number, options: [string, number][]) => {
+  let roll = r() * options.reduce((n, [, w]) => n + w, 0);
+  for (const [value, w] of options) if ((roll -= w) <= 0) return value;
+  return options[options.length - 1][0];
+};
+const logNormal = (r: () => number, median: number, sigma: number) => median * Math.exp(sigma * Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r()));
+
+type MockCase = { patient: number; ageHours: number; nodes: string[]; contactHours: number | null };
+const cohort: MockCase[] = (() => {
+  const r = mulberry32(20261209);
+  const all: MockCase[] = [];
+  for (let patient = 1; patient <= 1000; patient++) {
+    const roll = r();
+    const programme = roll < 0.04 ? null : roll < 0.48 ? 'Hypertension' : roll < 0.8 ? 'Diabetes' : 'HeartFailure';
+    const tierRoll = r() + (programme === 'HeartFailure' ? 0.25 : 0);
+    const tier = tierRoll < 0.5 ? 'Low' : tierRoll < 0.83 ? 'Medium' : 'High';
+    if (!programme) continue;
+    const count = 1 + (r() < 0.25 + 0.2 * ['Low', 'Medium', 'High'].indexOf(tier) ? 1 : 0) + (tier === 'High' && r() < 0.3 ? 1 : 0);
+    const ages = Array.from({ length: count }, () => r() * 365 * 24).sort((a, b) => b - a);
+    ages.forEach((ageHours, i) => {
+      const latest = i === ages.length - 1;
+      const kind = pick(r, kinds[programme]);
+      const priority = priorityRules[tier][kind];
+      const [median, early] = response[priority];
+      const live = latest && (ageHours < 72 || (ageHours < 21 * 24 && r() < 0.5));
+      let contact: string;
+      let state: string;
+      let contactHours: number | null = null;
+      if (r() < early) {
+        contact = 'ClosedBeforeContact';
+        const resolved = logNormal(r, 20, 0.6);
+        state = !live || resolved < ageHours ? 'Closed: alerts_resolved' : 'Open';
+        if (state === 'Open') contact = 'AwaitingContact';
+      } else {
+        const h = logNormal(r, median, 0.9);
+        if (h >= ageHours) { [contact, state] = live ? ['AwaitingContact', 'Open'] : ['ClosedBeforeContact', 'Closed: alerts_resolved']; } else {
+          contactHours = h;
+          contact = h <= 4 ? 'Within4Hours' : h <= 24 ? 'SameDay' : h <= 72 ? 'Within3Days' : 'Over3Days';
+          state = live ? 'InProgress' : `Closed: ${pick(r, outcomes[priority])}`;
+        }
+      }
+      const labels = [programme, tier, kind, priority, contact, state];
+      all.push({ patient, ageHours, contactHours, nodes: labels.map((l, s) => `${stages[s]}:${l}`) });
     });
   }
-  const ordered = [...nodes.values()].sort((a, b) =>
-    stages.indexOf(a.stage) - stages.indexOf(b.stage) || (priorityRank[a.label] ?? 0) - (priorityRank[b.label] ?? 0) || b.value - a.value || a.label.localeCompare(b.label));
-  const position = new Map(ordered.map((n, i) => [n.id, i]));
-  const orderedLinks = [...links.values()].sort((a, b) => position.get(a.source)! - position.get(b.source)! || position.get(a.target)! - position.get(b.target)!);
-  return { generatedAt: day(0), window: { from: day(days), to: day(0) }, cases, stages, nodes: ordered, links: orderedLinks };
+  return all;
+})();
+
+export function journeySankey(days: number): JourneySankey {
+  const inWindow = cohort.filter((c) => c.ageHours <= days * 24);
+  const merged = new Map<string, JourneyPath>();
+  for (const c of inWindow) {
+    const key = c.nodes.join('|');
+    const found = merged.get(key);
+    if (found) found.count++;
+    else merged.set(key, { nodes: c.nodes, count: 1 });
+  }
+  const paths = [...merged.values()].sort((a, b) => b.count - a.count || a.nodes.join('|').localeCompare(b.nodes.join('|')));
+  const values = new Map<string, number>();
+  for (const p of paths) for (const id of p.nodes) values.set(id, (values.get(id) ?? 0) + p.count);
+  const order: JourneyNode[] = [...values].map(([id, value]) => ({ id, stage: id.slice(0, id.indexOf(':')) as JourneyStage, label: id.slice(id.indexOf(':') + 1), value }))
+    .sort((a, b) => stages.indexOf(a.stage) - stages.indexOf(b.stage) || (rank[a.id] ?? 0) - (rank[b.id] ?? 0) || b.value - a.value || a.label.localeCompare(b.label));
+  const { nodes, links } = flowFrom(paths, order);
+  const contacts = inWindow.flatMap((c) => (c.contactHours === null ? [] : [c.contactHours])).sort((a, b) => a - b);
+  const mid = contacts.length / 2;
+  const median = contacts.length === 0 ? null : Math.round((contacts.length % 2 ? contacts[Math.floor(mid)] : (contacts[mid - 1] + contacts[mid]) / 2) * 10) / 10;
+  return {
+    generatedAt: day(0), window: { from: day(days), to: day(0) }, patients: new Set(inWindow.map((c) => c.patient)).size, cases: inWindow.length,
+    medianHoursToFirstContact: median, stages, nodes, links, paths,
+  };
 }
 
 const snomed = (code: string, display: string) => ({ system: 'http://snomed.info/sct', code, display });

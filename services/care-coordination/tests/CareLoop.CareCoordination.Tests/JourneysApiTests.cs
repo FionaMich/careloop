@@ -40,7 +40,8 @@ public sealed class JourneysApiTests(IntegrationFixture fixture)
         Assert.Equal(JourneyFlows.Stages, view.Stages);
         Assert.Contains(view.Nodes, n => n.Id == $"programme:{recent}" && n.Value == 1);
         Assert.DoesNotContain(view.Nodes, n => n.Id == $"programme:{old}");
-        Assert.Contains(view.Links, l => l.Source == $"programme:{recent}" && l.Target == "reason:AlertRaised" && l.Value == 1);
+        Assert.Contains(view.Links, l => l.Source == $"programme:{recent}" && l.Target == "tier:High" && l.Value == 1);
+        Assert.Contains(view.Paths, p => p.Nodes.SequenceEqual([$"programme:{recent}", "tier:High", "reason:Weight", "priority:Urgent", "contact:ClosedBeforeContact", "state:Closed: alerts_resolved"]) && p.Count == 1);
         Assert.Contains(view.Nodes, n => n.Id == "state:Closed: alerts_resolved");
         Assert.True(view.Cases >= 1);
         Assert.DoesNotContain(patient.ToString(), body);

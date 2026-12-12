@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Diagnostics;
 namespace CareLoop.EpicIntegration.Infrastructure;
 
 /// <summary>Maps Epic and SMART failures to ProblemDetails. Epic's own messages and bodies are never echoed.</summary>
-internal sealed class EpicExceptionHandler(IProblemDetailsService problemDetails) : IExceptionHandler
+internal sealed class EpicExceptionHandler(IProblemDetailsService problemDetails, ILogger<EpicExceptionHandler> logger) : IExceptionHandler
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
@@ -19,6 +19,9 @@ internal sealed class EpicExceptionHandler(IProblemDetailsService problemDetails
         {
             return false;
         }
+
+        // The reason is CareLoop's own wording (a status code or a missing field), never Epic's body, a code or a token.
+        logger.LogWarning("{Title}: {Reason}", p.Title, exception.Message);
 
         httpContext.Response.StatusCode = p.Status;
         return await problemDetails.TryWriteAsync(new ProblemDetailsContext

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { api, ApiError } from '../api';
 
@@ -10,10 +10,15 @@ export function Callback() {
   const code = params.get('code');
   const state = params.get('state');
   const epicError = params.get('error');
-  const [error, setError] = useState<string | null>(epicError ? `Epic refused the launch (${epicError})` : null);
+  // Epic's error_description says why (for example, another Epic session already open in this browser); shown as text.
+  const epicReason = params.get('error_description');
+  const [error, setError] = useState<string | null>(epicError ? `Epic refused the launch (${epicError})${epicReason ? `: ${epicReason}` : ''}` : null);
 
+  // Once only: StrictMode runs effects twice in development, and a second exchange of the same code races the first.
+  const sent = useRef(false);
   useEffect(() => {
-    if (!code || !state || epicError) return;
+    if (!code || !state || epicError || sent.current) return;
+    sent.current = true;
     api.smartCallback(code, state).then(
       ({ patientId }) => navigate(`/patients/${patientId}`, { replace: true }),
       (e: unknown) => setError(e instanceof ApiError ? `${e.problem.title ?? 'Could not complete the sign-in'} (${e.status})` : 'Could not reach CareLoop.'),

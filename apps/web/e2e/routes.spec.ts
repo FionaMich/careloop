@@ -23,6 +23,16 @@ test('/launch with iss and launch asks the backend for the authorize URL and fol
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ruth Wanjiru');
 });
 
+test('/launch without a launch token makes the clinician choose an Epic test patient before the standalone sign-in', async ({ page }) => {
+  await page.goto(`/launch?iss=${encodeURIComponent('https://fhir.epic.com/interconnect-fhir-oauth/api/FHIR/R4')}&patientId=${RUTH}`);
+  await expect(page.getByRole('heading', { name: 'Sign in to Epic' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Sign in with Epic/ })).toHaveCount(0);
+  await page.getByRole('radio', { name: /Linda Ross/ }).check();
+  const href = new URL((await page.getByRole('link', { name: 'Sign in with Epic and link Linda Ross' }).getAttribute('href'))!);
+  expect(href.searchParams.get('epicPatient')).toBe('eIXesllypH3M9tAA5WdJftQ3');
+  expect(href.searchParams.has('launch')).toBe(false);
+});
+
 test('/smart/callback forwards code and state and lands on the patient', async ({ page }) => {
   await page.goto(`/smart/callback?code=abc&state=${RUTH}`);
   await page.waitForURL(`**/patients/${RUTH}`);

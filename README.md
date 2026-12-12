@@ -342,6 +342,79 @@ Principles applied: read before write and read back after; the client never trus
 </details>
 
 <details>
+<summary><strong>04b. Epic and SMART on FHIR, step by step</strong>: how Epic is built, the OAuth 2.0 launch CareLoop performs, and the mistakes worth knowing</summary>
+
+**How Epic is put together.** Five names come up in every Epic conversation.
+
+| Part | What it is | Where CareLoop meets it |
+| --- | --- | --- |
+| Hyperspace | The desktop client clinicians work in all day; Hyperdrive is its newer browser-based shell | An EHR launch starts here: the clinician clicks CareLoop in the patient's chart |
+| Chronicles | Epic's operational database, the live record every screen reads and writes | Never directly; every read goes through Interconnect |
+| Interconnect | Epic's web services layer: FHIR, OAuth 2.0, CDS Hooks and Epic's own APIs | `https://fhir.epic.com/interconnect-fhir-oauth/` in the sandbox; the base URL arrives as `iss` |
+| Clarity | A relational copy of Chronicles, extracted nightly, for reporting | Not used: reporting data is a day old and needs a database login no app gets |
+| Caboodle | Epic's data warehouse built on Clarity | Not used, for the same reason |
+
+open.epic is the public programme and documentation; Epic on FHIR (fhir.epic.com) is where an app is registered and tested; Showroom is where finished apps are listed for Epic customers.
+
+**The launch CareLoop performs**, as the code does it (`services/epic-integration/src/CareLoop.EpicIntegration/Api/EpicIntegrationApi.cs`). The numbers match the usual SMART sequence diagrams: CareLoop's gateway is the reverse proxy, Interconnect is both the authorisation server and the FHIR server, and Chronicles is the operational database behind them.
+
+```mermaid
+sequenceDiagram
+    actor U as Clinician (browser or Hyperspace)
+    participant W as CareLoop web app
+    participant G as Gateway (YARP)
+    participant E as epic-integration
+    participant A as Epic OAuth 2.0 (Interconnect)
+    participant F as Epic FHIR R4 (Interconnect)
+    participant C as Chronicles
+    U->>W: 0. Open CareLoop (EHR launch adds iss and launch)
+    W->>G: 1. GET /epic-integration/v1/smart/authorize?patientId&iss[&launch or &epicPatient]
+    G->>E: 2. Forward (token check, rate limit)
+    E->>F: 3. GET {iss}/.well-known/smart-configuration
+    F-->>E: authorize and token endpoints
+    E->>E: 4. New PKCE verifier, single-use session row keyed by state
+    E-->>U: 5. 302 to authorize: client_id, redirect_uri, scope, state, aud=iss, code_challenge (S256)
+    U->>A: 6. Sign in and approve (the provider test user in the sandbox)
+    A-->>U: 7. 302 to redirect_uri with code and state
+    U->>E: 8. GET /smart/callback?code&state (via the gateway)
+    E->>A: 9. POST token: code, code_verifier, client_id (public client, no secret)
+    A-->>E: access_token, refresh_token, expires_in, scope, patient (EHR launch only)
+    opt Standalone launch: the chart the clinician chose
+        E->>F: GET Patient/{epicPatient} with the new token
+        F-->>E: 200 links it, 403 or 404 ends the launch
+    end
+    E->>E: 10. Encrypt tokens (Data Protection), link CareLoop patient to Epic patient id
+    E->>F: 11. Sync: Patient, Condition, MedicationRequest, Observation, AllergyIntolerance
+    F->>C: read
+    C-->>F: chart data
+    F-->>E: FHIR Bundles, mapped to a compact summary with no names
+```
+
+**Why each step is there.**
+
+- **Discovery (3).** The app never hard-codes Epic's endpoints. Every Epic customer has its own Interconnect URL, and `iss` tells the app which one launched it; the `.well-known/smart-configuration` document then names the authorise and token endpoints.
+- **`state` (4, 7).** A random value stored before the redirect and required on the way back. It ties the callback to a launch this service started, so an attacker cannot paste their own code into a clinician's session. CareLoop also binds the CareLoop patient to the session row, so the patient never comes from the redirect's query string.
+- **PKCE (4, 9).** A browser app cannot keep a client secret, so it proves it is the same app that started the flow: it sends a hash of a random verifier at step 5 and the verifier itself at step 9. Epic supports only the S256 method. That is why this registration has no secret at all.
+- **`aud` (5).** The FHIR base URL the token is for. Epic requires it from the May 2023 release when a launch context is requested; it stops a token minted for one server being replayed at another.
+- **Scopes.** CareLoop asks for `openid fhirUser offline_access` and the `patient/*.read` scopes it needs. Epic decides what is granted from the request *and* the APIs ticked on the app page at fhir.epic.com, then returns the granted list in the token response's `scope` field. Read that field; never assume the request was honoured. In the sandbox, `scope=openid` alone is enough to sign in.
+- **Token lifetime.** The token response says how long the access token lives in `expires_in` (Epic's examples show 3240 seconds, about 54 minutes). CareLoop stores the expiry and, on a 401, refreshes once with the refresh token and retries; a second 401 surfaces as "Epic sign-in expired" (edge case EC-EPIC-003). An EHR launch rarely needs a refresh, because the token usually outlives the clinician's visit to the app.
+- **Tokens at rest (10).** Access and refresh tokens are encrypted with ASP.NET Core Data Protection before they touch PostgreSQL and are never logged (EC-GOV-003).
+
+**EHR launch versus standalone launch.** In an EHR launch, Hyperspace opens CareLoop with `iss` and a `launch` token; CareLoop adds the `launch` scope and passes the token back, and Epic replies with the patient and encounter already chosen. In a standalone launch there is no `launch` token and, for a clinician, no chart open, so Epic's token response names no patient (Epic includes `patient` only when one is in context at launch). CareLoop therefore asks the clinician to choose one of Epic's sandbox test patients before signing in, stores that choice on the server in the launch session, and after the code exchange reads `Patient/{id}` with the new token. Only if Epic answers does CareLoop link the chart; a refusal ends the launch with "Epic did not confirm access" and nothing is linked. A token that does name a patient always wins over the stored choice. The Epic sandbox does not give developers a Hyperspace desktop, so CareLoop is tested with the standalone launch against Epic's provider test users; the EHR launch path is covered by tests against a WireMock fake of Epic.
+
+**Mistakes worth knowing, from building this.**
+
+- Signing in on Epic's authorise page with the fhir.epic.com developer account fails. That account manages app registrations; the page wants a *test user* (a provider for a clinician app, a MyChart patient for a patient app), listed on Epic's test patients page.
+- A new or edited client ID takes time to reach the sandbox; an "invalid client" straight after registering is usually propagation, not a bug.
+- Two client IDs come with every app. The non-production one works against the sandbox; the production one does nothing until an Epic customer activates the app.
+
+**Opening the sign-in yourself.** With `make up` running and the web app on port 5173, open `http://localhost:5173/epic-integration/v1/smart/authorize?patientId=<a CareLoop patient id>&iss=https%3A%2F%2Ffhir.epic.com%2Finterconnect-fhir-oauth%2Fapi%2FFHIR%2FR4`, sign in as one of Epic's provider test users, and the callback links the chart. `POST /epic-integration/v1/patients/{id}/epic/sync` then reads it.
+
+Resources: Epic's OAuth 2.0 tutorial (fhir.epic.com/Documentation?docId=oauth2), the SMART App Launch specification (hl7.org/fhir/smart-app-launch), RFC 7636 for PKCE, and Medblocks' introduction to SMART on FHIR.
+
+</details>
+
+<details>
 <summary><strong>08b. SMART on FHIR web app and design tokens</strong>: the clinician view Epic launches, ink and coral, light and dark</summary>
 
 `apps/design-tokens` is the single source of CareLoop's look: a palette of deep indigo-navy, warm coral, paper white and charcoal, with a dark theme that inverts to ink. The tokens live in one JSON file; a 50-line build writes CSS custom properties, a TypeScript module and a React Native module, and a test computes WCAG contrast for 16 colour pairs in each theme and fails the build under 4.5:1. The bright coral had to darken in light mode to pass with white text; it survives in dark mode.
@@ -363,17 +436,33 @@ Principles applied: design tokens as data with a test, not a style guide as pros
 </details>
 
 <details>
-<summary><strong>08c. Patient journeys</strong>: the caseload as an interactive D3 Sankey, counts only, no patient visible</summary>
+<summary><strong>08c. Patient journeys</strong>: a year of 960 synthetic patients as an explorable six-stage Sankey, counts only</summary>
 
-Fiona asked for a journey chart clinicians would want to look at. `GET /v1/journeys/sankey` in care-coordination folds every case opened in a window into four stages (programme, first reason, priority, end state) and returns nodes and links with counts; the response never carries an id, and a test asserts that. The page at `/journeys` lays the graph out with `d3-sankey` and renders SVG from React: nodes take their colour from the same tone registry as the worklist, so Urgent is the same coral here as there; hovering a band lights its whole path; every band carries its count; the window switches between 30, 90 and 365 days; and one sentence above the chart states the largest flow and the share of cases closed. Dark mode comes from the design tokens, motion respects `prefers-reduced-motion`, and the chart is keyboard focusable.
+**Why this chart exists.** CareLoop's promise is that no abnormal reading is lost between visits. A worklist shows today; it cannot show whether the promise held over a year. The journey chart answers the questions a nurse manager or a clinical lead asks in a governance meeting: which programmes generate the most work, which flags turn urgent, how long an urgent patient waits for a first human contact, and where cases stall without an outcome. Each of those is a band you can follow with a finger, which a table of numbers cannot do. It is also the evidence for the brief's measure, "time to first contact after a flag".
 
-![Patient journeys in light mode: 107 synthetic cases flowing from three programmes through their first flag and priority to open, in progress or closed outcomes, with a count on every band](.github/readme/08-web-app/05-journeys-light.jpg)
+**What it shows.** Every case opened in the window (30, 90 or 365 days), from the patient's programme, through care tier, the flag that opened the case, the priority the rule table gave it, the time to first contact (within 4 hours, same day, 1 to 3 days, over 3 days, not needed because the alert settled first, awaiting contact) and the outcome (resolved by call, resolved at a visit, escalated to GP, no action needed, or still open). Above the chart sit five headline numbers: patients (or cases in the current selection), median hours from flag to first acknowledgement, the share of urgent cases reached within 4 hours, open cases nobody has acknowledged, and the share closed. Under it, the eight most common complete routes.
 
-![The same chart in dark mode, with the insight sentence naming the largest flow and the share of closed cases](.github/readme/08-web-app/06-journeys-dark.jpg)
+**How to read it.** Hover any node and the exact cases that passed through it light up all the way to the outcome, with partial ribbons drawn over the bands, so you see where that group came from and where it went, not just its neighbours. Click a node to filter to it; filters in one stage are OR, filters across stages are AND, and each shows as a chip you can remove. The stage chips fold a stage away and merge the routes either side, for a simpler picture. Counts and shares toggle. A strip above the chart names the focused node and breaks it down into "came from" and "went to".
 
-Counts are an aggregate, which is why the page can show no name and still be useful; before real data it needs a minimum cell size so a rare path cannot point at one person. Tests after this step: 31 in care-coordination (two new classes) and 8 Playwright (one new, with these two screenshots).
+**Where the data comes from.** A deterministic cohort of 1,000 synthetic people (`services/shared/CareLoop.Platform/SyntheticCohort.cs`, seeded by hashing a fixed string with each index, so every run produces the same people) is registered and enrolled by care-record's `--seed-cohort` mode; 960 are enrolled in a programme. care-coordination's `--seed-cohort` mode then backfills a year of cases through the domain's own methods (open, acknowledge, assign, close), with priorities from the real rule table and contact times drawn per priority, so the chart is fed by the same code paths as live cases. Both modes are idempotent: a second run adds nothing. `GET /v1/journeys/sankey` returns the nodes, links and every distinct six-stage path with its count; the browser filters and projects those paths itself, so filtering is instant and the server never sends a row per patient.
 
-Principles applied: aggregate on the server so the browser never holds a row per patient; one owner of the DOM (D3 computes, React renders); colour meaning decided once in the tone registry.
+The walkthrough below is the one recorded in the demo video: the whole year in light and dark mode, then, in dark mode, a programme traced on hover, the same programme selected, and narrowed to its urgent cases.
+
+![The whole year in light mode: 1,438 synthetic cases from 960 patients across six stages, with the headline numbers and the most common routes](.github/readme/08-web-app/05-journeys-light.jpg)
+
+![The same year in dark mode, which the rest of the walkthrough uses](.github/readme/08-web-app/06-journeys-dark.jpg)
+
+![Hovering Heart failure lights only the heart failure cases through every later stage, with partial ribbons showing exactly where they went](.github/readme/08-web-app/07-journeys-trace-heart-failure.jpg)
+
+![Heart failure selected as a filter: 357 cases, the headline numbers recomputed for the selection, and the breakdown strip showing the tier split](.github/readme/08-web-app/08-journeys-heart-failure.jpg)
+
+![Heart failure and Urgent selected together: 152 cases, 86 per cent reached within 4 hours, and most escalated to a GP or resolved by a call](.github/readme/08-web-app/09-journeys-heart-failure-urgent.jpg)
+
+**Privacy.** The response carries stage labels and counts, never an id, a name or a date per person, and a test asserts it. Counts are an aggregate, which is why the page needs no patient-level permission; before real data it needs a minimum cell size (suppress any path under 10) so a rare route cannot point at one person.
+
+**Tests.** care-coordination: the journey fold is property-tested (paths sum to cases, every path has six stages, each node equals the sum of the paths through it), the contact bands have a theory test, and the backfill has its own class (a rerun adds nothing, at most one live case per patient, priorities match the rule table, acknowledgement never precedes opening, every closed case has an outcome); 39 tests in the affected classes. Playwright: the explorer test (hover, filter, clear, fold, routes, no names on the page) and the walkthrough that writes the five screenshots above.
+
+Principles applied: aggregate on the server, explore on the client from exact paths rather than pairwise links, so a trace is never a guess; colour only where it means something (priority and contact use the same status tones as the worklist, everything else is ink); a seed that goes through the domain, not around it.
 
 </details>
 

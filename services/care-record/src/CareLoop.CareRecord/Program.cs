@@ -31,7 +31,7 @@ builder.Services.AddHttpClient<EhrbaseClient>((sp, http) =>
         r.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(25);
         r.Retry.DisableForUnsafeHttpMethods();
     });
-if (!string.IsNullOrWhiteSpace(ehrbase["BaseUrl"]) && !args.Contains("--seed"))
+if (!string.IsNullOrWhiteSpace(ehrbase["BaseUrl"]) && !args.Contains("--seed") && !args.Contains("--seed-cohort"))
 {
     builder.Services.AddHostedService<TemplateUploader>();
 }
@@ -40,12 +40,14 @@ var app = builder.Build();
 app.MapCareLoopDefaults().MapCareRecordApi();
 
 // --seed: start the host (migrations, outbox), load the synthetic personas, flush their events, exit.
-if (args.Contains("--seed"))
+// --seed-cohort: the same for the thousand-patient synthetic cohort behind the journey chart.
+if (args.Contains("--seed") || args.Contains("--seed-cohort"))
 {
     await app.StartAsync();
     await using (var scope = app.Services.CreateAsyncScope())
     {
-        await scope.ServiceProvider.GetRequiredService<Seeder>().SeedAsync(CancellationToken.None);
+        var seeder = scope.ServiceProvider.GetRequiredService<Seeder>();
+        await (args.Contains("--seed-cohort") ? seeder.SeedCohortAsync(CancellationToken.None) : seeder.SeedAsync(CancellationToken.None));
     }
 
     await app.StopAsync();
