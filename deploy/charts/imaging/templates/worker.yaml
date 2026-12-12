@@ -11,6 +11,12 @@ spec:
   {{- if not .Values.keda.enabled }}
   replicas: {{ .Values.worker.replicaCount }}
   {{- end }}
+  # Replace in place: a queue consumer can stop briefly (messages wait in the queue), and a surge pod needs spare CPU a small cluster may not have.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
   selector:
     matchLabels:
       {{- include "service.selector" . | nindent 6 }}
