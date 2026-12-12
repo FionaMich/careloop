@@ -5,6 +5,8 @@ using CareLoop.EpicIntegration.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using OpenTelemetry;
@@ -109,6 +111,11 @@ public sealed class IntegrationFixture : IAsyncLifetime
             web.UseSetting("CdsHooks:TrustedClients:0:JwksUrl", CdsJwksUrl);
             web.UseSetting("CdsHooks:AllowedFhirServers:0", Epic.Issuer);
             web.UseSetting("CdsHooks:SmartLaunchUrl", "http://localhost:5173/launch");
+            // The Connector reads readings and cases through the gateway; the fake Epic server stands in for it too.
+            web.UseSetting("Connector:GatewayBaseUrl", Epic.Server.Url);
+            // Every test shares one app and so one Epic circuit breaker; outage tests must not open it for the tests after them.
+            web.ConfigureTestServices(services =>
+                services.Configure<HttpStandardResilienceOptions>("epic-standard", o => o.CircuitBreaker.MinimumThroughput = int.MaxValue));
             web.ConfigureServices(services =>
             {
                 services.ConfigureOpenTelemetryLoggerProvider(logs =>

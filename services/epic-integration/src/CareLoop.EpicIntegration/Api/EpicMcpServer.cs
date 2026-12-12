@@ -92,14 +92,38 @@ public static class EpicMcp
     /// <summary>The same header the gateway uses for every patient-scoped route (see the assistant service).</summary>
     public const string PatientHeader = "X-CareLoop-Patient-Id";
     public const string Path = "/mcp";
+    public const string ToolPrefix = "epic_";
 
     public static IServiceCollection AddEpicMcp(this IServiceCollection services)
     {
         services.AddHttpContextAccessor();
         // Stateless: every request carries its own patient header, so no session can outlive or swap the patient.
         services.AddMcpServer(o => o.ServerInfo = new() { Name = "careloop-epic-fhir", Version = "1.0.0" })
-            .WithHttpTransport(o => o.Stateless = true)
-            .WithTools<EpicFhirTools>();
+            .WithHttpTransport(o =>
+            {
+                o.Stateless = true;
+                // Two servers share one registration: each path sees only its own tools and name (the options are built
+                // fresh per request when this callback is set, so trimming them here touches no other request).
+                o.ConfigureSessionOptions = (context, server, _) =>
+                {
+                    var connector = context.Request.Path.StartsWithSegments(CareLoopConnector.Path);
+                    var prefix = connector ? CareLoopConnector.ToolPrefix : ToolPrefix;
+                    var tools = server.ToolCollection ?? [];
+                    foreach (var tool in tools.Where(t => !t.ProtocolTool.Name.StartsWith(prefix, StringComparison.Ordinal)).ToList())
+                    {
+                        tools.Remove(tool);
+                    }
+
+                    if (connector)
+                    {
+                        server.ServerInfo = new() { Name = "careloop-connector", Version = "1.0.0" };
+                    }
+
+                    return Task.CompletedTask;
+                };
+            })
+            .WithTools<EpicFhirTools>()
+            .WithTools<CareLoopConnectorTools>();
         return services;
     }
 

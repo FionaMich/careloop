@@ -166,7 +166,7 @@ public static partial class CdsHooksApi
             : null;
     }
 
-    private static string Query(string template, string patientId) => template.Replace("{{context.patientId}}", patientId, StringComparison.Ordinal);
+    internal static string Query(string template, string patientId) => template.Replace("{{context.patientId}}", patientId, StringComparison.Ordinal);
 
     /// <summary>A prefetch entry, or null when it is absent, null, an OperationOutcome or not the expected resource.</summary>
     private static T? Prefetched<T>(Dictionary<string, JsonElement> prefetch, string key)

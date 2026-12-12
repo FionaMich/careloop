@@ -82,6 +82,25 @@ public sealed class EpicSync(
         return await SyncAsync(patientId, cancellationToken);
     }
 
+    /// <summary>
+    /// A live read of what the care-gap rules need (the Patient, problem list and the rules' LOINC observations), with the
+    /// same token refresh as a sync. Nothing is stored. Returns null when the patient has no Epic link.
+    /// </summary>
+    public async Task<(Patient Patient, Bundle Conditions, Bundle Observations)?> ReadCareGapInputsAsync(Guid patientId, CancellationToken cancellationToken)
+    {
+        if (await Db.EpicLinks.FindAsync([patientId], cancellationToken) is not { } link)
+        {
+            return null;
+        }
+
+        var session = new Session(link, protector.Unprotect(link.ProtectedTokens));
+        var epicId = link.EpicPatientId;
+        var patient = await ReadAsync<Patient>(session, $"Patient/{epicId}", cancellationToken);
+        var conditions = await ReadAsync<Bundle>(session, CdsHooksApi.Query(CdsHooksApi.PrefetchTemplates["conditions"], epicId), cancellationToken);
+        var observations = await ReadAsync<Bundle>(session, CdsHooksApi.Query(CdsHooksApi.PrefetchTemplates["observations"], epicId), cancellationToken);
+        return (patient, conditions, observations);
+    }
+
     private async Task<SyncResult> SyncLinkedAsync(Session session, CancellationToken cancellationToken)
     {
         var link = session.Link;
