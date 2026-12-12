@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<manifest>
+  <control namespace="CareLoop" constructor="ReferralDesk" version="0.1.2" display-name-key="CareLoop referral desk" description-key="Open referrals grouped by when they are due, with each referral shown on its sent, accepted, seen and closed track. Ids, not names." control-type="virtual">
+    <external-service-usage enabled="false"></external-service-usage>
+    <data-set name="referrals" display-name-key="Referrals">
+    </data-set>
+    <resources>
+      <code path="index.ts" order="1"/>
+      <platform-library name="React" version="16.14.0" />
+      <css path="css/tokens.css" order="1" />
+      <css path="css/referrals.css" order="2" />
+    </resources>
+  </control>
+</manifest>

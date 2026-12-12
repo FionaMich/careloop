@@ -1,0 +1,3 @@
+<Project>
+  <!-- Stops MSBuild walking up to the root props, whose .NET service settings (central packages, warnings as errors) break the PCF build. -->
+</Project>

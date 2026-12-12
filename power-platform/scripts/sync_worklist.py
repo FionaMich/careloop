@@ -34,6 +34,7 @@ def main() -> None:
     now = datetime.now(UTC).isoformat()
     for c in cases:
         reasons = c["reasons"]
+        # A reading's code is its threshold row id (a GUID); the first eight characters are enough to find it.
         summary = "; ".join(f"{REASON_TEXT[r['kind']]} ({r['code'][:8]})" + (" acknowledged" if r["acknowledged"] else "") for r in reasons)
         body, h = call("PATCH", f"cl_cases(cl_externalid='{c['id']}')", {
             "cl_name": f"Case {c['id'][-6:]}",

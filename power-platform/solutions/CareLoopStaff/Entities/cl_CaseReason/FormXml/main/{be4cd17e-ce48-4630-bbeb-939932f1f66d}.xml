@@ -7,20 +7,20 @@
     <FormActivationState>1</FormActivationState>
     <form>
       <tabs>
-        <tab verticallayout="true" id="{b85e9491-fd8b-49fd-a8d1-4e2215f841ad}" IsUserDefined="1">
+        <tab verticallayout="true" id="{46f9ee4e-05e3-4d91-bd46-5173785cd0f7}" IsUserDefined="1">
           <labels>
             <label description="Summary" languagecode="1033" />
           </labels>
           <columns>
             <column width="50%">
               <sections>
-                <section showlabel="true" showbar="false" IsUserDefined="1" id="{5aa2ec7d-fea6-4a54-a7a0-69b6afa5696c}" columns="11">
+                <section showlabel="true" showbar="false" IsUserDefined="1" id="{3259ac75-7c92-4967-803c-bc3d9f6a72ef}" columns="11">
                   <labels>
                     <label description="Details (ids and codes only; the chart holds names)" languagecode="1033" />
                   </labels>
                   <rows>
                     <row>
-                      <cell id="{347e1cca-450d-4324-a3b1-19cff0336517}">
+                      <cell id="{7d4af96a-0bc4-48c4-b31e-fa142821e8de}">
                         <labels>
                           <label description="Reason" languagecode="1033" />
                         </labels>
@@ -28,7 +28,7 @@
                       </cell>
                     </row>
                     <row>
-                      <cell id="{66875e53-906c-44f9-9866-789a192191cf}">
+                      <cell id="{3f1b938d-995c-457a-95bb-3fa6e88ed939}">
                         <labels>
                           <label description="Case" languagecode="1033" />
                         </labels>
@@ -36,7 +36,7 @@
                       </cell>
                     </row>
                     <row>
-                      <cell id="{05d2679a-a9de-4f92-8286-84bfcd62ac0d}">
+                      <cell id="{1ebb8579-789c-463d-a124-b88b704e6110}">
                         <labels>
                           <label description="Kind" languagecode="1033" />
                         </labels>
@@ -44,7 +44,7 @@
                       </cell>
                     </row>
                     <row>
-                      <cell id="{afb47182-c83b-4e1e-a7db-338004710532}">
+                      <cell id="{15453f8d-e0d2-4aec-ad77-a63887c48b82}">
                         <labels>
                           <label description="Code" languagecode="1033" />
                         </labels>
@@ -52,7 +52,7 @@
                       </cell>
                     </row>
                     <row>
-                      <cell id="{adf78599-688b-4df5-be19-9bb62bd9eda1}">
+                      <cell id="{11837f98-f650-4c0b-a6a5-67aca1b2d7a7}">
                         <labels>
                           <label description="Observed at" languagecode="1033" />
                         </labels>
@@ -60,7 +60,7 @@
                       </cell>
                     </row>
                     <row>
-                      <cell id="{e28aa323-f0df-4a72-87e5-de7d1ff8b1e7}">
+                      <cell id="{1c9858a7-dbb7-4f48-bd9b-bd3663f1ed74}">
                         <labels>
                           <label description="Acknowledged" languagecode="1033" />
                         </labels>
@@ -68,7 +68,7 @@
                       </cell>
                     </row>
                     <row>
-                      <cell id="{9ae81bac-711f-43ec-8d6a-da0e8b483c9c}">
+                      <cell id="{e5072c25-8d31-440e-990d-e9ae04b3d50e}">
                         <labels>
                           <label description="Alert closed" languagecode="1033" />
                         </labels>
@@ -76,7 +76,7 @@
                       </cell>
                     </row>
                     <row>
-                      <cell id="{8a30b9c0-9bfa-46ce-ac2c-f836cfb1ecc6}">
+                      <cell id="{5157fe86-7312-46e2-b470-f5aca2e07ac7}">
                         <labels>
                           <label description="Owner" languagecode="1033" />
                         </labels>
@@ -89,13 +89,13 @@
             </column>
             <column width="50%">
               <sections>
-                <section showlabel="false" showbar="false" id="{24889906-b9c7-46c3-a154-cab116cb80b0}" IsUserDefined="0" height="auto">
+                <section showlabel="false" showbar="false" id="{6bb01b24-12fc-4a11-a6c9-4955d7554860}" IsUserDefined="0" height="auto">
                   <labels>
                     <label description="Notes" languagecode="1033" />
                   </labels>
                   <rows>
                     <row>
-                      <cell showlabel="false" rowspan="10" auto="false" id="{fec73df6-5886-4f94-8ebf-b49fde3b41b8}">
+                      <cell showlabel="false" rowspan="10" auto="false" id="{17fb0d06-d47c-498a-84cb-eda7ef963c73}">
                         <labels>
                           <label description="Timeline" languagecode="1033" />
                         </labels>

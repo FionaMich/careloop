@@ -20,6 +20,34 @@
           <cell name="cl_assignedto" width="140" />
           <cell name="cl_openedat" width="150" />
         </row>
+        <controlDescriptions>
+          <controlDescription>
+            <customControl name="cl_CareLoop.Worklist" formFactor="0">
+              <parameters>
+                <data-set name="cases">
+                  <ViewId>00000000-0000-0000-0000-000000000000</ViewId>
+                </data-set>
+              </parameters>
+            </customControl>
+            <customControl name="cl_CareLoop.Worklist" formFactor="1">
+              <parameters>
+                <data-set name="cases">
+                  <ViewId>00000000-0000-0000-0000-000000000000</ViewId>
+                </data-set>
+              </parameters>
+            </customControl>
+            <customControl name="cl_CareLoop.Worklist" formFactor="2">
+              <parameters>
+                <data-set name="cases">
+                  <ViewId>00000000-0000-0000-0000-000000000000</ViewId>
+                </data-set>
+              </parameters>
+            </customControl>
+            <customControl id="{E7A81278-8635-4d9e-8D4D-59480B391C5B}">
+              <parameters />
+            </customControl>
+          </controlDescription>
+        </controlDescriptions>
       </grid>
     </layoutxml>
     <querytype>0</querytype>

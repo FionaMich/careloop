@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { age, byUrgency, matches, type Row } from "./rows.ts";
+import { age, byUrgency, matches, parseReason, type Row } from "./rows.ts";
 
 const row = (p: Partial<Row>): Row => ({ id: "1", reference: "", priority: "", priorityRank: 0, tone: "low", patientId: "", programme: "", tier: "", state: "", assignedTo: "", reasons: [], openedAt: null, ...p });
 
@@ -25,4 +25,12 @@ test("filters: urgent keeps high and urgent, unassigned keeps empty staff ids", 
     assert.equal(matches(row({ assignedTo: "" }), "unassigned"), true);
     assert.equal(matches(row({ assignedTo: "nurse-01" }), "unassigned"), false);
     assert.equal(matches(row({ assignedTo: "nurse-01" }), "all"), true);
+});
+
+test("a reason splits into words, rule code and acknowledgement", () => {
+    assert.deepEqual(parseReason(" Reading outside the clinician's threshold (BP-SYS-GT-160) acknowledged"),
+        { text: "Reading outside the clinician's threshold", code: "BP-SYS-GT-160", acknowledged: true });
+    assert.deepEqual(parseReason("Missed check-in (CHECKIN-7D)"), { text: "Missed check-in", code: "CHECKIN-7D", acknowledged: false });
+    assert.deepEqual(parseReason("Free text with no code"), { text: "Free text with no code", code: "", acknowledged: false });
+    assert.equal(parseReason("  "), null);
 });

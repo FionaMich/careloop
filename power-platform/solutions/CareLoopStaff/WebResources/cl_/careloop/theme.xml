@@ -1,0 +1,8 @@
+<CustomTheme basePaletteColor="#1B2240" lockPrimary="true"
+  font="'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif"
+  logoWebResource="cl_/careloop/logo.svg" logoTooltip="CareLoop care team">
+  <AppHeaderColors background="#1B2240" foreground="#FAFAF7"
+    backgroundHover="#2A3466" foregroundHover="#FFFFFF"
+    backgroundPressed="#121831" foregroundPressed="#FFFFFF"
+    backgroundSelected="#2A3466" foregroundSelected="#FFFFFF" />
+</CustomTheme>

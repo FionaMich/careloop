@@ -1,0 +1,14 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<WebResource xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <WebResourceId>{20b21a38-06f6-f111-a2d0-7c1e52534b37}</WebResourceId>
+  <Name>cl_/careloop/theme.xml</Name>
+  <DisplayName>CareLoop theme</DisplayName>
+  <WebResourceType>4</WebResourceType>
+  <IntroducedVersion>1.0.0.0</IntroducedVersion>
+  <IsEnabledForMobileClient>0</IsEnabledForMobileClient>
+  <IsAvailableForMobileOffline>0</IsAvailableForMobileOffline>
+  <IsCustomizable>1</IsCustomizable>
+  <CanBeDeleted>1</CanBeDeleted>
+  <IsHidden>0</IsHidden>
+  <FileName>/WebResources/cl_careloopthemexml20B21A38-06F6-F111-A2D0-7C1E52534B37</FileName>
+</WebResource>
