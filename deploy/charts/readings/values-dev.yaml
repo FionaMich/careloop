@@ -1,6 +1,6 @@
 image:
   repository: crcareloopdevcus8a56.azurecr.io/careloop/readings
-  tag: a27f8059ddc9
+  tag: f3174da1ac6c
 # One small node in dev: one replica per service, and KEDA lets readings grow to three on CPU during a load run.
 replicaCount: 1
 keda:
