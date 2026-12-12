@@ -6,7 +6,7 @@ import { check, sleep } from 'k6';
 import { uuidv4 } from 'https://jslib.k6.io/k6-utils/1.4.0/index.js';
 
 const BASE_URL = __ENV.BASE_URL || 'http://localhost:8086';
-const IMAGE = open(__ENV.IMAGE || './sample-chest.png', 'b');
+const IMAGE = open(__ENV.IMAGE || './sample-chest.pgm', 'b');
 const TEAMS = Array.from({ length: 8 }, (_, i) => `team-load-${i}`);
 
 export const options = {
@@ -37,8 +37,13 @@ const waited = new Trend('result_wait_seconds');
 export default function () {
   const team = TEAMS[Math.floor(Math.random() * TEAMS.length)];
   const headers = { 'X-CareLoop-Staff-Id': `staff-${__VU}`, 'X-CareLoop-Care-Team': team, 'X-CareLoop-Patient-Id': uuidv4() };
-  // A different byte in every upload so the content hash never collides (EC-IMG-004 is tested elsewhere).
-  const body = { file: http.file(IMAGE, `${uuidv4()}.png`, 'image/png') };
+  // The service dedupes by a hash of the pixels (EC-IMG-004), so each upload rewrites the last eight pixels of an
+  // uncompressed PGM; a PNG would need its CRC and zlib checksum rebuilt.
+  const pixels = new Uint8Array(IMAGE.slice(0));
+  const stamp = new DataView(pixels.buffer, pixels.length - 8);
+  stamp.setUint32(0, Math.floor(Math.random() * 2 ** 32));
+  stamp.setUint32(4, __VU * 100000 + __ITER);
+  const body = { file: http.file(pixels.buffer, `${uuidv4()}.pgm`, 'image/x-portable-graymap') };
   const up = http.post(`${BASE_URL}/v1/studies`, body, { headers, tags: { name: 'upload' } });
   if (!check(up, { 'accepted': (r) => r.status === 202 })) return;
   const id = up.json('id');

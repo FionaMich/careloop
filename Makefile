@@ -4,7 +4,7 @@ SHELL := /bin/bash
 DOTNET ?= $(shell command -v dotnet 2>/dev/null || echo $(HOME)/.dotnet/dotnet)
 COMPOSE := docker compose
 
-.PHONY: help lab-test lab-data imaging-test imaging-models-push imaging-key load-imaging interview ollama-pull power-schema power-sync power-export power-pcf new-service test-template up down seed test test-edge test-e2e test-contract eval chaos load load-aks assistant-key cluster-up screenshots chain chain-bench deploy destroy test-all build mobile test-mobile
+.PHONY: help lab-test lab-data imaging-test imaging-models-push imaging-key load-imaging load-imaging-aks interview ollama-pull power-schema power-sync power-export power-pcf new-service test-template up down seed test test-edge test-e2e test-contract eval chaos load load-aks assistant-key cluster-up screenshots chain chain-bench deploy destroy test-all build mobile test-mobile
 
 help: ## List commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -73,10 +73,10 @@ load: ## k6 on the busiest path, readings ingest, straight at the service (the g
 
 load-imaging: ## k6 on the imaging path (upload, then wait for the queued result); stack must be up with trained models in labs/imaging/models; results in artifacts/load/
 	mkdir -p artifacts/load
-	cd labs/imaging && uv run imaging-lab sample-png ../../services/imaging/load/sample-chest.png
+	cd labs/imaging && uv run imaging-lab sample-png ../../services/imaging/load/sample-chest.pgm
 	docker run --rm --network careloop_default -u $$(id -u) \
 	  -v $(PWD)/services/imaging/load:/scripts:ro -v $(PWD)/artifacts/load:/out \
-	  -e BASE_URL=$(or $(IMAGING_BASE_URL),http://imaging:8080) -e IMAGE=/scripts/sample-chest.png grafana/k6 run --summary-export /out/imaging-upload.json /scripts/upload.js
+	  -e BASE_URL=$(or $(IMAGING_BASE_URL),http://imaging:8080) -e IMAGE=/scripts/sample-chest.pgm grafana/k6 run --summary-export /out/imaging-upload.json /scripts/upload.js
 
 imaging-test: ## Imaging service tests (FastAPI, pipeline on tiny ONNX models, row level security against a throwaway Postgres)
 	cd services/imaging && uv sync --extra dev -q && uv run ruff check . && uv run pytest
@@ -94,6 +94,18 @@ imaging-key: ## Type the Anthropic key into Key Vault for report drafting; then 
 
 assistant-key: ## Type the Anthropic key into Key Vault (kv-careloop-dev-8a56) from inside the cluster; then set keyVault.enabled in deploy/charts/assistant/values-dev.yaml
 	infra/scripts/keyvault-secret.sh $(KEY_VAULT) anthropic-api-key
+
+load-imaging-aks: ## k6 imaging uploads inside AKS as a Job while recording imaging-worker replicas (KEDA on Service Bus); results in artifacts/load/
+	mkdir -p artifacts/load
+	cd labs/imaging && uv run imaging-lab sample-png ../../services/imaging/load/sample-chest.pgm
+	kubectl create namespace load --dry-run=client -o yaml | kubectl apply -f -
+	kubectl -n load create configmap k6-imaging --from-file=services/imaging/load/upload.js --from-file=services/imaging/load/sample-chest.pgm --dry-run=client -o yaml | kubectl apply -f -
+	kubectl -n load delete job k6-imaging-upload --ignore-not-found
+	kubectl apply -f deploy/load/k6-imaging-job.yaml
+	while ! kubectl -n load wait --for=condition=complete --timeout=1s job/k6-imaging-upload >/dev/null 2>&1 && ! kubectl -n load wait --for=condition=failed --timeout=1s job/k6-imaging-upload >/dev/null 2>&1; do \
+	  echo "$$(date +%T) $$(kubectl -n careloop get deploy imaging-worker -o jsonpath='{.status.replicas} replicas, {.status.readyReplicas} ready')"; sleep 15; \
+	done | tee artifacts/load/aks-imaging-replicas.txt
+	kubectl -n load logs job/k6-imaging-upload | tee artifacts/load/aks-imaging-upload.txt
 
 load-aks: ## k6 readings ingest run inside the AKS cluster as a Job (needs KUBECONFIG); summary in artifacts/load/aks-readings-ingest.txt
 	mkdir -p artifacts/load

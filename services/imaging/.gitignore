@@ -5,4 +5,4 @@ __pycache__/
 .test.sqlite
 .test-studies/
 data/
-load/sample-chest.png
+load/sample-chest.p[ng]m
