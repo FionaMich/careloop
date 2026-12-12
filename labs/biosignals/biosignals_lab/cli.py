@@ -106,7 +106,8 @@ def train_beats(specificity: float = 0.95, epochs: int = 60) -> None:
     _write("beats.json", payload)
     _mlflow("beat-autoencoder", {"epochs": epochs, "specificity_target": specificity, "seed": SEED}, metrics)
     _gate_check()
-    _plot_beats(mt, threshold, hist)
+    _plot_beats(mt, threshold, payload["training"])
+    _plot_strips()
     rprint(metrics, ci)
 
 
@@ -124,11 +125,30 @@ def _gate_check() -> None:
     _write("gate.json", {"windows": total, "counts": counts, "accepted_share": counts.get("accepted", 0) / total})
 
 
-def _plot_beats(mt: pd.DataFrame, threshold: float, hist) -> None:
+@app.command("plot-figures")
+def plot_figures() -> None:
+    """Redraw results/beats.png and results/ecg-strips.png from the committed model and results, without retraining."""
+    from .scoring import BeatScorer
+
+    payload = json.loads((RESULTS / "beats.json").read_text())
+    xt, mt = _beats_for(datasets.DS2)
+    mt["score"] = BeatScorer(MODELS / "beat_ae.onnx").score(xt).scores
+    mt["y"] = mt["cls"] != "N"
+    _plot_beats(mt, payload["threshold"], payload["training"])
+    _plot_strips()
+
+
+def _pyplot():
     import matplotlib
 
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+
+    return plt
+
+
+def _plot_beats(mt: pd.DataFrame, threshold: float, training: dict) -> None:
+    plt = _pyplot()
 
     fig, (a, b) = plt.subplots(1, 2, figsize=(10, 3.6), dpi=150)
     bins = np.logspace(np.log10(mt["score"].min() + 1e-6), np.log10(mt["score"].max()), 60)
@@ -137,15 +157,58 @@ def _plot_beats(mt: pd.DataFrame, threshold: float, hist) -> None:
     a.axvline(threshold, color="#1b1f3b", lw=1, ls="--", label="threshold")
     a.set(xscale="log", xlabel="reconstruction error", ylabel="beats", title="Unseen people (DS2)")
     a.legend(frameon=False, fontsize=8)
-    b.plot(hist.train, color="#9aa3b5", label="training")
-    b.plot(hist.val, color="#e8664f", label="validation")
-    b.axvline(hist.best_epoch, color="#1b1f3b", lw=1, ls="--", label="kept")
+    epochs = range(1, len(training["val_loss"]) + 1)  # counted from 1, as best_epoch is in beats.json
+    b.plot(epochs, training["train_loss"], color="#9aa3b5", label="training")
+    b.plot(epochs, training["val_loss"], color="#e8664f", label="validation")
+    b.axvline(training["best_epoch"], color="#1b1f3b", lw=1, ls="--", label="kept")
     b.set(xlabel="epoch", ylabel="mean squared error", title="Training curve")
     b.legend(frameon=False, fontsize=8)
     for ax in (a, b):
         ax.spines[["top", "right"]].set_visible(False)
     fig.tight_layout()
     fig.savefig(RESULTS / "beats.png")
+
+
+# Two 10 s strips from people the model never saw: one where it works (ventricular) and one where it does not (supraventricular).
+STRIPS = [(119, 20, "Record 119: ventricular beats (V)"), (232, 30, "Record 232: supraventricular beats (S)")]
+
+
+def _plot_strips() -> None:
+    from .scoring import BeatScorer
+
+    plt = _pyplot()
+    scorer = BeatScorer(MODELS / "beat_ae.onnx")
+    fig, axes = plt.subplots(2, 1, figsize=(11.7, 5.6), dpi=150)
+    for ax, (record, start, title) in zip(axes, STRIPS, strict=True):
+        rec, peaks, classes = datasets.mitdb(record)
+        feats, kept = beats.segment(rec.signal, rec.fs, peaks)  # whole record: beats are scaled by its own typical beat
+        flagged = scorer.score(feats).abnormal
+        pk, cl, fs = peaks[kept], np.asarray(classes)[kept], rec.fs
+        a, b = int(start * fs), int((start + 10) * fs)
+        x = rec.signal[a:b]
+        lo, hi = np.percentile(x, 0.5), np.percentile(x, 99.5)
+        pad = 0.25 * (hi - lo)
+        m = (pk >= a) & (pk < b)
+        for p, c, flag in zip(pk[m], cl[m], flagged[m], strict=True):
+            t = p / fs - start
+            if flag:
+                ax.axvspan(t - 0.25, t + 0.45, color="#e8664f", alpha=0.22, lw=0)
+            ax.text(t, hi + pad * 0.55, c, ha="center", va="center", fontsize=9,
+                    color="#7a8199" if c == "N" else "#e8664f", fontweight="normal" if c == "N" else "bold")  # fmt: skip
+        ax.plot(np.arange(a, b) / fs - start, x, color="#1b1f3b", lw=0.9)
+        ax.set_xlim(0, 10)
+        ax.set_ylim(lo - pad * 0.4, hi + pad)
+        caught = int(((cl[m] != "N") & flagged[m]).sum())
+        ax.set_title(
+            f"{title}: {caught} of {int((cl[m] != 'N').sum())} flagged", loc="left", fontsize=11, color="#1b1f3b"
+        )
+        ax.set_yticks([])
+        ax.spines[["top", "right", "left"]].set_visible(False)
+    axes[1].set_xlabel("seconds")
+    fig.text(0.99, 0.005, "MIT-BIH Arrhythmia Database (PhysioNet, ODC-By 1.0), people the model never saw. "
+             "Shaded: flagged by the model. Letters: cardiologists' labels.", ha="right", fontsize=7.5, color="#7a8199")  # fmt: skip
+    fig.tight_layout(rect=(0, 0.02, 1, 1))
+    fig.savefig(RESULTS / "ecg-strips.png")
 
 
 @app.command("eval-hr")
