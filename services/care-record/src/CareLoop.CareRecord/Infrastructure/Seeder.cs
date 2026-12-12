@@ -1,4 +1,5 @@
 using CareLoop.CareRecord.Domain;
+using CareLoop.Platform;
 using CareLoop.Platform.Logging;
 using Microsoft.EntityFrameworkCore;
 
@@ -69,6 +70,36 @@ public sealed class Seeder(IServiceScopeFactory scopes, ILogger<Seeder> logger)
         }
 
         logger.LogInformation("Synthetic personas present: {Count}", Personas.Count);
+    }
+
+    /// <summary>Registers and enrols the synthetic cohort (no medicines), skipping members already present.</summary>
+    public async Task SeedCohortAsync(CancellationToken cancellationToken)
+    {
+        var added = 0;
+        foreach (var member in SyntheticCohort.Members)
+        {
+            // One scope per member, as for the personas: each member's events flush with its own outbox.
+            await using var scope = scopes.CreateAsyncScope();
+            var commands = scope.ServiceProvider.GetRequiredService<CareRecordCommands>();
+            var db = scope.ServiceProvider.GetRequiredService<CareRecordDb>();
+            var mrn = Mrn.Parse(member.Mrn);
+            if (!await db.Patients.AnyAsync(p => p.Mrn == mrn, cancellationToken))
+            {
+                await commands.RegisterAsync(
+                    new NewPatient(member.PatientId, mrn, member.GivenName, member.FamilyName, member.BirthDate, Enum.Parse<Sex>(member.Sex), null, null),
+                    cancellationToken);
+                added++;
+            }
+
+            if (member.Programme is { } programme
+                && Enum.Parse<Programme>(programme) is var p
+                && !await db.Enrolments.AnyAsync(x => x.PatientId == member.PatientId && x.Programme == p, cancellationToken))
+            {
+                await commands.EnrolAsync(member.PatientId, p, Enum.Parse<Tier>(member.Tier), cancellationToken);
+            }
+        }
+
+        logger.LogInformation("Synthetic cohort present: {Count}, added {Added}", SyntheticCohort.Size, added);
     }
 
     private static Guid NextGuid(Random random)

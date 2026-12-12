@@ -16,8 +16,24 @@ builder.AddCareLoopService<CareCoordinationDb>(new CareLoopServiceOptions
     Inbox = new Inbox(Inboxes.Queue, "careloop.care-record", "careloop.readings"),
 });
 
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<CohortBackfill>();
+
 var app = builder.Build();
 app.MapCareLoopDefaults().MapCareCoordinationApi();
+
+// --seed-cohort: start the host (migrations), write a year of synthetic cohort cases, exit.
+if (args.Contains("--seed-cohort"))
+{
+    await app.StartAsync();
+    await using (var scope = app.Services.CreateAsyncScope())
+    {
+        await scope.ServiceProvider.GetRequiredService<CohortBackfill>().RunAsync(CancellationToken.None);
+    }
+
+    await app.StopAsync();
+    return 0;
+}
 
 await app.RunAsync();
 return 0;

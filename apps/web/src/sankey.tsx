@@ -1,31 +1,49 @@
-import { sankey, sankeyJustify, sankeyLinkHorizontal, type SankeyNode } from 'd3-sankey';
+import { sankey, sankeyJustify, sankeyLinkHorizontal, type SankeyLink, type SankeyNode } from 'd3-sankey';
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { JourneyLink, JourneyNode, JourneyStage } from './api';
+import type { JourneyLink, JourneyNode, JourneyPath, JourneyStage } from './api';
+import { flowThrough } from './journeyFlow';
 
 type Node = SankeyNode<JourneyNode, JourneyLink>;
-type Focus = { kind: 'node'; id: string } | { kind: 'link'; index: number } | null;
+type Link = SankeyLink<JourneyNode, JourneyLink>;
+export type Focus = { kind: 'node'; id: string } | { kind: 'link'; source: string; target: string } | null;
 
 export interface SankeyProps {
   nodes: JourneyNode[];
   links: JourneyLink[];
+  paths: JourneyPath[];
   stages: JourneyStage[];
+  selected: ReadonlySet<string>;
   stageTitle: (stage: JourneyStage) => string;
   label: (node: JourneyNode) => string;
   colour: (node: JourneyNode) => string;
+  format: (value: number) => string;
+  onToggle: (id: string) => void;
+  onFocus: (focus: Focus) => void;
 }
 
-export const patients = (n: number) => `${n} ${n === 1 ? 'patient' : 'patients'}`;
+const casesLabel = (n: number) => `${n.toLocaleString('en-GB')} ${n === 1 ? 'case' : 'cases'}`;
 
-const NODE_WIDTH = 10;
+const NODE_WIDTH = 12;
 const TOP = 36;
 
-// Nodes and links arrive ordered by care-coordination (stage, then clinical order), so the layout keeps that order.
-export function Sankey({ nodes, links, stages, stageTitle, label, colour }: SankeyProps) {
+// A band of `part` cases inside a link, drawn along the top edge of the link so partial flows read as a share of it.
+function partial(l: Link, part: number): { d: string; width: number } {
+  const s = l.source as Node;
+  const t = l.target as Node;
+  const full = l.width ?? 0;
+  const width = Math.max(1, (full * part) / l.value);
+  const y0 = l.y0! - full / 2 + width / 2;
+  const y1 = l.y1! - full / 2 + width / 2;
+  const mid = (s.x1! + t.x0!) / 2;
+  return { d: `M${s.x1},${y0}C${mid},${y0} ${mid},${y1} ${t.x0},${y1}`, width };
+}
+
+// Nodes arrive in the server's order (stage, then clinical order or busiest first), so the layout keeps it.
+export function Sankey({ nodes, links, paths, stages, selected, stageTitle, label, colour, format, onToggle, onFocus }: SankeyProps) {
   const uid = useId();
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
-  const [focus, setFocus] = useState<Focus>(null);
-  const [pinned, setPinned] = useState(false);
+  const [focus, setFocusState] = useState<Focus>(null);
   const [tip, setTip] = useState<{ x: number; y: number; text: string } | null>(null);
 
   useLayoutEffect(() => {
@@ -36,41 +54,36 @@ export function Sankey({ nodes, links, stages, stageTitle, label, colour }: Sank
     return () => observer.disconnect();
   }, []);
 
-  const height = Math.round(Math.max(380, Math.min(560, width * 0.46)));
-  // On a wide chart the last column's labels sit beside their bars, off the bands; on a narrow one they fall back to the left.
-  const rightMargin = width >= 800 ? 200 : 0;
+  const busiest = Math.max(...stages.map((s) => nodes.filter((n) => n.stage === s).length), 1);
+  const height = Math.round(Math.max(420, Math.min(720, busiest * 64, width * 0.55)));
+  // Wide charts keep the last column's labels beside their bars, off the bands; narrow ones put them on the left.
+  const rightMargin = width >= 760 ? 170 : 0;
   const graph = useMemo(() => {
-    if (width === 0) return null;
+    if (width === 0 || nodes.length === 0) return null;
     const layout = sankey<JourneyNode, JourneyLink>()
       .nodeId((n) => n.id)
       .nodeWidth(NODE_WIDTH)
-      .nodePadding(Math.max(10, Math.round(height / 24)))
+      .nodePadding(Math.max(10, Math.round(height / (busiest * 3))))
       .nodeAlign(sankeyJustify)
       .nodeSort(null)
       .linkSort(null)
       .extent([[1, TOP], [width - 1 - rightMargin, height - 6]]);
     return layout({ nodes: nodes.map((n) => ({ ...n })), links: links.map((l) => ({ ...l })) });
-  }, [nodes, links, width, height, rightMargin]);
+  }, [nodes, links, width, height, rightMargin, busiest]);
 
-  const hot = useMemo(() => {
-    if (!graph || !focus) return null;
-    const linkIds = new Set<number>();
-    const nodeIds = new Set<string>();
-    graph.links.forEach((l, i) => {
-      const s = l.source as Node;
-      const t = l.target as Node;
-      const on = focus.kind === 'link' ? i === focus.index : s.id === focus.id || t.id === focus.id;
-      if (on) { linkIds.add(i); nodeIds.add(s.id); nodeIds.add(t.id); }
-    });
-    return { linkIds, nodeIds };
-  }, [graph, focus]);
+  // The exact flow of the focused cases through every link, from whole paths rather than neighbouring links alone.
+  const through = useMemo(() => {
+    if (!focus) return null;
+    return flowThrough(paths, focus.kind === 'node' ? [focus.id] : [focus.source, focus.target]);
+  }, [paths, focus]);
+  const lit = useMemo(() => {
+    if (!through) return null;
+    const ids = new Set<string>();
+    for (const key of through.keys()) key.split('>').forEach((id) => ids.add(id));
+    return ids;
+  }, [through]);
 
-  const hover = (next: Focus) => { if (!pinned) setFocus(next); };
-  const pin = (id: string) => {
-    if (pinned && focus?.kind === 'node' && focus.id === id) { setPinned(false); setFocus(null); return; }
-    setPinned(true);
-    setFocus({ kind: 'node', id });
-  };
+  const setFocus = (next: Focus) => { setFocusState(next); onFocus(next); };
   const place = (e: React.MouseEvent, text: string) => {
     const r = box.current!.getBoundingClientRect();
     setTip({ x: e.clientX - r.left, y: e.clientY - r.top, text });
@@ -78,11 +91,12 @@ export function Sankey({ nodes, links, stages, stageTitle, label, colour }: Sank
   const lastStage = stages[stages.length - 1];
   const labelLeft = (n: Node) => n.stage === lastStage && rightMargin === 0;
   const path = sankeyLinkHorizontal<JourneyNode, JourneyLink>();
+  const total = paths.reduce((sum, p) => sum + p.count, 0);
 
   return (
-    <div ref={box} className="sankey" data-pinned={pinned || undefined} onClick={(e) => { if (e.target === e.currentTarget.querySelector('svg')) { setPinned(false); setFocus(null); } }}>
+    <div ref={box} className="sankey" data-focus={focus ? 'on' : undefined}>
       {graph && (
-        <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="group" aria-label="Flow of cases from programme to case state">
+        <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="group" aria-label={`Flow of ${casesLabel(total)} from programme to outcome`}>
           <defs>
             {graph.links.map((l, i) => {
               const s = l.source as Node;
@@ -109,51 +123,67 @@ export function Sankey({ nodes, links, stages, stageTitle, label, colour }: Sank
             {graph.links.map((l, i) => {
               const s = l.source as Node;
               const t = l.target as Node;
-              const text = `${patients(l.value)}: ${label(s)} to ${label(t)}`;
+              const text = `${format(l.value)}: ${label(s)} to ${label(t)}`;
               return (
                 <path
                   key={i}
                   className="sankey-link"
-                  data-state={hot ? (hot.linkIds.has(i) ? 'hot' : 'dim') : undefined}
+                  data-state={through ? 'dim' : undefined}
                   d={path(l) ?? undefined}
                   stroke={`url(#${uid}-${i})`}
                   strokeWidth={Math.max(1, l.width ?? 1)}
-                  style={{ animationDelay: `${i * 18}ms` }}
-                  onMouseEnter={(e) => { hover({ kind: 'link', index: i }); place(e, text); }}
+                  style={{ animationDelay: `${Math.min(i, 40) * 12}ms` }}
+                  onMouseEnter={(e) => { setFocus({ kind: 'link', source: s.id, target: t.id }); place(e, text); }}
                   onMouseMove={(e) => place(e, text)}
-                  onMouseLeave={() => { hover(null); setTip(null); }}
+                  onMouseLeave={() => { setFocus(null); setTip(null); }}
                 >
                   <title>{text}</title>
                 </path>
               );
             })}
           </g>
+          {through && (
+            <g fill="none" className="sankey-overlay" aria-hidden="true">
+              {graph.links.map((l, i) => {
+                const s = l.source as Node;
+                const t = l.target as Node;
+                const part = through.get(`${s.id}>${t.id}`);
+                if (!part) return null;
+                const band = partial(l, part);
+                return <path key={i} className="sankey-link" data-state="hot" d={band.d} stroke={`url(#${uid}-${i})`} strokeWidth={band.width} />;
+              })}
+            </g>
+          )}
           {graph.nodes.map((n) => {
             const end = labelLeft(n);
             const x = end ? n.x0! - 10 : n.x1! + 10;
             const mid = (n.y0! + n.y1!) / 2;
             const tall = n.y1! - n.y0! >= 30;
+            const isSelected = selected.has(n.id);
             return (
               <g
                 key={n.id}
                 className="sankey-node"
-                data-state={hot ? (hot.nodeIds.has(n.id) ? 'hot' : 'dim') : undefined}
-                role="img"
+                data-state={lit ? (lit.has(n.id) ? 'hot' : 'dim') : undefined}
+                data-selected={isSelected || undefined}
+                role="button"
                 tabIndex={0}
-                aria-label={`${label(n)}, ${patients(n.value)}`}
-                onMouseEnter={() => hover({ kind: 'node', id: n.id })}
-                onMouseLeave={() => hover(null)}
-                onFocus={() => hover({ kind: 'node', id: n.id })}
-                onBlur={() => hover(null)}
-                onClick={() => pin(n.id)}
-                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pin(n.id); } }}
+                aria-pressed={isSelected}
+                aria-label={`${label(n)}, ${format(n.value)}. ${isSelected ? 'Remove this filter' : 'Show only these cases'}`}
+                onMouseEnter={() => setFocus({ kind: 'node', id: n.id })}
+                onMouseLeave={() => setFocus(null)}
+                onFocus={() => setFocus({ kind: 'node', id: n.id })}
+                onBlur={() => setFocus(null)}
+                onClick={() => onToggle(n.id)}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onToggle(n.id); } }}
               >
-                <rect x={n.x0} y={n.y0} width={NODE_WIDTH} height={Math.max(2, n.y1! - n.y0!)} rx={NODE_WIDTH / 2} style={{ fill: colour(n) }} />
+                <rect className="sankey-hit" x={n.x0! - 6} y={n.y0! - 2} width={NODE_WIDTH + 12} height={Math.max(8, n.y1! - n.y0! + 4)} />
+                <rect x={n.x0} y={n.y0} width={NODE_WIDTH} height={Math.max(2, n.y1! - n.y0!)} rx={4} style={{ fill: colour(n) }} />
                 <text x={x} y={tall ? mid - 3 : mid + 4} textAnchor={end ? 'end' : 'start'} className="sankey-label">
                   {label(n)}
-                  {!tall && <tspan className="sankey-count"> {n.value}</tspan>}
+                  {!tall && <tspan className="sankey-count"> {format(n.value)}</tspan>}
                 </text>
-                {tall && <text x={x} y={mid + 13} textAnchor={end ? 'end' : 'start'} className="sankey-count">{patients(n.value)}</text>}
+                {tall && <text x={x} y={mid + 13} textAnchor={end ? 'end' : 'start'} className="sankey-count">{format(n.value)}</text>}
               </g>
             );
           })}
@@ -162,7 +192,7 @@ export function Sankey({ nodes, links, stages, stageTitle, label, colour }: Sank
       {tip && <div className="sankey-tip" role="tooltip" style={{ left: tip.x, top: tip.y }}>{tip.text}</div>}
       <table className="visually-hidden">
         <caption>Flows between stages</caption>
-        <thead><tr><th scope="col">From</th><th scope="col">To</th><th scope="col">Patients</th></tr></thead>
+        <thead><tr><th scope="col">From</th><th scope="col">To</th><th scope="col">Cases</th></tr></thead>
         <tbody>
           {links.map((l) => {
             const s = nodes.find((n) => n.id === l.source);

@@ -87,16 +87,21 @@ export interface Case {
 }
 
 // care-coordination: SankeyView. Counts only, no ids, so the chart can never show who a patient is.
-export type JourneyStage = 'programme' | 'reason' | 'priority' | 'state';
+export type JourneyStage = 'programme' | 'tier' | 'reason' | 'priority' | 'contact' | 'state';
 export interface JourneyNode { id: string; stage: JourneyStage; label: string; value: number }
 export interface JourneyLink { source: string; target: string; value: number }
+// One complete route through every stage and how many cases took it; counts only, never an id.
+export interface JourneyPath { nodes: string[]; count: number }
 export interface JourneySankey {
   generatedAt: string;
   window: { from: string; to: string };
+  patients: number;
   cases: number;
+  medianHoursToFirstContact: number | null;
   stages: JourneyStage[];
   nodes: JourneyNode[];
   links: JourneyLink[];
+  paths: JourneyPath[];
 }
 
 // Shapes copied from epic-integration: SummaryView and FhirSummary in Api/EpicIntegrationApi.cs and Domain/FhirSummary.cs.
@@ -155,7 +160,10 @@ export const api = {
   journeys: (days: number) => get<JourneySankey>('/care-coordination/v1/journeys/sankey' + q({ days: String(days) })),
   epicSummary: (id: string) => get<EpicSummary>(`/epic-integration/v1/patients/${id}/epic/summary`),
   // The backend answers with a redirect to Epic's authorize endpoint, so the browser navigates to it rather than fetching.
-  smartAuthorizeUrl: (iss: string, launch: string, patientId: string) =>
-    (import.meta.env.VITE_MOCK === '1' ? location.origin : base) + '/epic-integration/v1/smart/authorize' + q({ iss, launch, patientId }),
+  // No launch token means a standalone launch: the user signs in on Epic's page, and epicPatient names the chart to link,
+  // because Epic's token names no patient then. The backend links it only after Epic lets the new token read that chart.
+  smartAuthorizeUrl: (iss: string, launch: string | null, patientId: string, epicPatient?: string) =>
+    (import.meta.env.VITE_MOCK === '1' ? location.origin : base) + '/epic-integration/v1/smart/authorize' +
+    q(launch ? { iss, launch, patientId } : { iss, patientId, ...(epicPatient ? { epicPatient } : {}) }),
   smartCallback: (code: string, state: string) => get<SmartCallback>('/epic-integration/v1/smart/callback' + q({ code, state })),
 };

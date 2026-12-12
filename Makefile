@@ -4,7 +4,7 @@ SHELL := /bin/bash
 DOTNET ?= $(shell command -v dotnet 2>/dev/null || echo $(HOME)/.dotnet/dotnet)
 COMPOSE := docker compose
 
-.PHONY: help lab-test lab-data imaging-test imaging-models-push imaging-key load-imaging load-imaging-aks interview ollama-pull power-schema power-sync power-export power-pcf new-service test-template up down seed test test-edge test-e2e test-contract eval chaos load load-aks assistant-key cluster-up screenshots chain chain-bench deploy destroy test-all build mobile test-mobile
+.PHONY: help lab-test lab-data imaging-test imaging-models-push imaging-key load-imaging load-imaging-aks interview ollama-pull power-schema power-sync power-export power-pcf new-service test-template up down seed seed-cohort test test-edge test-e2e test-contract eval chaos load load-aks assistant-key cluster-up screenshots chain chain-bench deploy destroy test-all build mobile test-mobile
 
 help: ## List commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -29,6 +29,10 @@ build: ## Build every .NET project
 seed: ## Deterministic synthetic personas and canary records (stack must be up)
 	$(COMPOSE) run --rm seed
 	$(COMPOSE) run --rm seed-readings
+
+seed-cohort: ## 1,000 synthetic patients and a year of their cases for the journey chart (stack must be up)
+	$(COMPOSE) run --rm seed-cohort
+	$(COMPOSE) run --rm seed-cohort-cases
 
 test: ## Unit and integration tests (Testcontainers starts real Postgres and RabbitMQ)
 	$(DOTNET) test --solution CareLoop.sln --report-xunit-trx --results-directory artifacts/tests
@@ -99,7 +103,7 @@ load-imaging-aks: ## k6 imaging uploads inside AKS as a Job while recording imag
 	mkdir -p artifacts/load
 	cd labs/imaging && uv run imaging-lab sample-png ../../services/imaging/load/sample-chest.pgm
 	kubectl create namespace load --dry-run=client -o yaml | kubectl apply -f -
-	kubectl -n load create configmap k6-imaging --from-file=services/imaging/load/upload.js --from-file=services/imaging/load/sample-chest.pgm --dry-run=client -o yaml | kubectl apply -f -
+	kubectl -n load create configmap k6-imaging --from-file=services/imaging/load/upload.js --from-file=services/imaging/load/sample-chest.pgm --dry-run=client -o yaml | kubectl apply --server-side --force-conflicts -f -
 	kubectl -n load delete job k6-imaging-upload --ignore-not-found
 	kubectl apply -f deploy/load/k6-imaging-job.yaml
 	while ! kubectl -n load wait --for=condition=complete --timeout=1s job/k6-imaging-upload >/dev/null 2>&1 && ! kubectl -n load wait --for=condition=failed --timeout=1s job/k6-imaging-upload >/dev/null 2>&1; do \
