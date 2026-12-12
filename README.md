@@ -34,44 +34,12 @@ Every account is opened the day it is needed, two-step verification is turned on
 
 ## Architecture
 
-```mermaid
-flowchart LR
-  subgraph Patients
-    app[React Native app<br/>offline-first]
-  end
-  subgraph Clinicians
-    epic[Epic<br/>SMART on FHIR app, CDS Hooks]
-    pa[Power Apps worklist<br/>Dataverse]
-  end
-  gw[YARP gateway<br/>Entra ID tokens, timeouts, trace ids]
-  app --> gw
-  epic --> gw
-  pa --> gw
-  subgraph Services["Services on AKS, one PostgreSQL database each"]
-    cr[care-record<br/>patients, programmes, medicines]
-    rd[readings<br/>readings, thresholds, alerts]
-    cc[care-coordination<br/>cases, referrals, worklist]
-    ei[epic-integration<br/>FHIR reads, CDS Hooks, MCP]
-    as[assistant<br/>Claude, retrieval, safety gate]
-    lg[ledger-gateway<br/>Fabric, Verified ID]
-    im[imaging<br/>Python, ONNX]
-    bs[biosignals<br/>Python, ECG and PPG]
-  end
-  gw --> cr & rd & cc & ei & as
-  bus[(Service Bus / RabbitMQ<br/>events, outbox, inbox)]
-  cr <--> bus
-  rd <--> bus
-  cc <--> bus
-  ei <--> bus
-  as <--> bus
-  lg <--> bus
-  im <--> bus
-  bs <--> bus
-  ei --> sandbox[Epic FHIR sandbox]
-  as --> claude[Claude, US-only]
-  otel[OpenTelemetry<br/>Application Insights, LangSmith]
-  Services -.-> otel
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/architecture/01-system-dark.png">
+  <img alt="CareLoop system architecture. On the left, three front ends: the patient app (React Native), the clinician's SMART on FHIR app and CDS Hooks inside Epic, and the Power Apps worklist on Power Platform. The patient app and the Epic app call the YARP gateway over HTTPS; the gateway checks Entra ID tokens and routes to six services on AKS, each with its own PostgreSQL database: care-record, readings, epic-integration, imaging (Python), care-coordination and assistant. The gateway also feeds the Power Apps worklist sync. epic-integration reads the Epic on FHIR sandbox with FHIR R4; the assistant calls Claude through Anthropic's API with US-only processing. Services exchange events through Azure Service Bus (RabbitMQ locally), send OTLP telemetry to an OpenTelemetry Collector that exports to Application Insights, and the assistant sends agent traces to LangSmith. Bottom left, the Python labs: the Biosignals Lab, and the Imaging Lab whose ONNX model the imaging service loads." src=".github/readme/architecture/01-system.png">
+</picture>
+
+Drawn from what is deployed, not from the plan: the `ledger-gateway` and `biosignals` services are listed under [Future work](#future-work), so they are not on the diagram. EHRbase (openEHR), Neo4j (GraphRAG), Ollama and the Hermes terminology server run in Docker Compose on a laptop only; on AKS their addresses are left empty and the services skip those steps.
 
 Events carry identifiers only. A service that needs a name or a date of birth asks `care-record` through the gateway with the patient id. Each event is partitioned by patient id, so one patient's history stays in order while different patients are processed in parallel.
 
@@ -603,6 +571,13 @@ Principles applied: integrate early and run the real thing; health checks descri
 <summary><strong>12b. On AKS</strong>: Terraform from GitHub Actions with OIDC, signed images, Argo CD syncing the cluster from <code>deploy/</code></summary>
 
 The deploy workflow (`.github/workflows/deploy.yml`) is the only path to the cloud. On a merge to `main` it runs `terraform apply` with a federated token (no stored cloud keys), builds every service image from the repository root, scans it with Trivy, attaches an SBOM, signs it with cosign, and commits the new tags into `deploy/charts/<service>/values-dev.yaml`. Argo CD watches that folder and syncs the cluster; the `production` environment gate means a person approves each run.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/architecture/01-azure-dark.png">
+  <img alt="CareLoop on Azure in Central US, resource group rg-careloop-dev-cus. Along the top, outside the virtual network: Container Registry (signed images only), Azure Service Bus (topics and inbox queues), Application Insights with Log Analytics, a Storage account for studies and models, and Azure Machine Learning as the model registry. Inside vnet-careloop-dev-cus, the snet-aks subnet holds the AKS cluster aks-careloop-dev-cus: patients and clinicians reach ingress-nginx over HTTPS (TLS by cert-manager), then the YARP gateway, then the seven CareLoop deployments; KEDA, Argo Rollouts, Argo CD and the OpenTelemetry Collector run beside them. The services exchange events with Service Bus, reach PostgreSQL Flexible Server in the snet-pe subnet through a private endpoint with Entra authentication, and Key Vault sits in the same subnet for CSI secrets. The collector sends OTLP to Application Insights. Outside Azure, GitHub Actions pushes signed images to the registry using OIDC and Terraform, and Argo CD pulls the image tags from the deploy folder in GitHub." src=".github/readme/architecture/01-azure.png">
+</picture>
+
+Everything in the resource group was created by Terraform from GitHub Actions; every pod signs in with its own workload identity, so the cluster holds no stored secrets, and the database and Key Vault have no public endpoint.
 
 ![kubectl get pods across the cluster: Argo CD, ingress, cert-manager and the five CareLoop services listed, with the Argo CD application list showing each service application Synced](.github/readme/12b-aks-deploy/01-platform-pods.jpg)
 
