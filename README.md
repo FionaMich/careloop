@@ -226,6 +226,11 @@ Principles applied: a pipeline is the executable definition of done; a failing t
 <details>
 <summary><strong>02. Service platform and the first three services</strong>: shared library, template, care-record, readings, care-coordination, gateway, Compose</summary>
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/architecture/02-messaging-dark.png">
+  <img alt="How services talk. A home reading goes from the patient app over HTTPS through the YARP gateway to the readings service, which checks thresholds and saves the reading, the alert and an outbox row in one transaction in its own readings database. The outbox publishes AlertRaised.v1, keyed by patient id, to Azure Service Bus (RabbitMQ locally). care-coordination receives it and writes the case and an inbox row to its own database, so a repeated message is applied once. Messages that keep failing after retries move to a dead-letter queue." src=".github/readme/architecture/02-messaging.png">
+</picture>
+
 **The shared platform** (`services/shared/CareLoop.Platform`) is what every service gets by calling `builder.AddCareLoopService<TDb>()`: OpenTelemetry traces, metrics and logs with a *patient-data scrubber* that runs before every log sink (the default logging providers are removed so nothing can bypass it); EF Core with snake_case naming, a migrator role that owns the schema and an application role that cannot change it; row-level security keyed on `patient_id` through a session setting; Wolverine messaging over RabbitMQ with a durable outbox (an event is written in the same transaction as the row that caused it, then sent) and a durable inbox (`processed_events` keyed by event id, so a redelivered event is a no-op); problem-details errors, with business-rule and unique-key conflicts mapped to 409 and malformed bodies to 400; health endpoints that report the database and the broker; an OpenAPI document. Events carry enums as names, a `Version`, an `OccurredAt` and a `PartitionKey` (the patient id) so a consumer can keep per-patient order.
 
 **The template.** `dotnet new careloop-service -n <name>` generates a service, its tests (integration fixture with Testcontainers, a canary test, an idempotency test), a chiselled non-root Dockerfile and a Helm chart with a KEDA `ScaledObject`. `readings` and `care-coordination` were generated from it, which is why the three services look alike.
@@ -280,6 +285,11 @@ Principles applied: parse at the boundary and keep the domain typed; make every 
 <details>
 <summary><strong>03. Infrastructure as code and GitOps</strong>: Terraform, OIDC workflows, Argo CD</summary>
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/architecture/03-cicd-dark.png">
+  <img alt="From pull request to cluster. A pull request runs the CI checks (tests and an image scan) and Terraform plan; after the merge a person approves the production environment gate, then the deploy workflow signs in to Azure with OIDC and no stored keys, runs Terraform apply on the Azure resources in Central US, pushes images signed with cosign and with an SBOM attached to Container Registry, and commits the new image tags to the deploy folder in GitHub. Argo CD watches that folder and syncs Azure Kubernetes Service, which pulls the signed images and rolls them out as a canary." src=".github/readme/architecture/03-cicd.png">
+</picture>
+
 Terraform in `infra/` describes the spoke network, an AKS cluster (Free tier control plane, one small node pool, workload identity, the KEDA and Azure Policy add-ons), PostgreSQL Flexible Server (one server, one database and login per service), Service Bus, Container Registry, Key Vault, Log Analytics and a budget with alerts, all in Central US. Two GitHub identities federate through OIDC: one may only plan, one may apply; no cloud key is stored anywhere. The plan workflow comments on pull requests; the deploy workflow applies on merge, builds and signs images, and commits image tags into `deploy/`, where an Argo CD app of apps syncs ingress-nginx, cert-manager, Argo Rollouts and the service charts. Nothing is applied until the Azure trust exists, so the deploy jobs skip cleanly until then.
 
 Screenshots of the first plan, the cluster and an Argo CD sync arrive on day 3 when the cluster is created.
@@ -288,6 +298,11 @@ Screenshots of the first plan, the cluster and an Argo CD sync arrive on day 3 w
 
 <details>
 <summary><strong>04. Epic integration</strong>: SMART on FHIR launch, FHIR R4 reads, polling, recorded sandbox fakes</summary>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/architecture/04-epic-dark.png">
+  <img alt="Epic integration. On the left, Epic on FHIR: the authorize endpoint, the FHIR R4 API with the sandbox charts, and the CDS Hooks client that fires on patient-view. In the middle, the epic-integration service: the SMART launch starts OAuth 2.0 with PKCE and a single-use session; the sync and poller read FHIR R4 with a read-back check and store a compact summary in the epic database; the CDS service checks Epic's signed JWT, returns care-gap cards and resolves SNOMED CT codes through Hermes (Compose only); the MCP server serves four read-only tools from the stored summaries. On the right, the assistant calls the MCP server as its client, and the service publishes EpicPatientMerged.v1 to Azure Service Bus." src=".github/readme/architecture/04-epic.png">
+</picture>
 
 The `epic-integration` service links a CareLoop patient to an Epic chart. A clinician opens CareLoop from inside Epic (an EHR launch, carrying `iss` and `launch`) or on their own (a standalone launch). The service fetches Epic's SMART discovery document, creates a PKCE verifier and a single-use launch session bound to the signed-in patient, and redirects the browser to Epic's authorize page. Epic sends the browser back with a code; the service exchanges it for tokens as a public client and stores them encrypted with ASP.NET Core Data Protection. The patient identity always comes from the session the service created, never from the query string Epic returns.
 
@@ -498,6 +513,11 @@ Principles applied: the device is a data store, so it holds the minimum, encrypt
 <details>
 <summary><strong>11. Patient assistant</strong>: safety gate first, grounded answers, claim-by-claim verification, every call logged</summary>
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/architecture/06-assistant-dark.png">
+  <img alt="The patient assistant, in order. A patient question first meets the safety gate, which applies rules with no model; a red flag returns the emergency text or a handover with no model call. Safe questions get the care context (no identifiers), then retrieval, which uses EmbeddingGemma vectors through Ollama, the Neo4j guideline graph, and a corrective grade-and-rewrite step. Claude then answers with US-only processing, a second call verifies the answer claim by claim, and the patient gets a cited reply or a handover. Every model call is logged to ai_events with ids and token counts but no text." src=".github/readme/architecture/06-assistant.png">
+</picture>
+
 The `assistant` service answers a patient's question from their own care plan, readings and a small approved corpus, and nothing else. The order of work is the point:
 
 1. **Safety gate before any model.** Red flags (chest pain, stroke signs, trouble breathing, fainting, self-harm, glucose under 3 or over 25, blood pressure over 180/120) return the emergency text with the configured number and never reach a model. Warfarin, insulin dosing, tapering, missed or extra doses return a handover to the care team. Nineteen gate cases are tested.
@@ -610,6 +630,11 @@ Principles applied: a pipeline you can rerun is worth more than one that worked 
 <details>
 <summary><strong>10. Power Apps care-team worklist and referral desk</strong>: Dataverse tables from code, a model-driven app, a React code component in the CareLoop design language</summary>
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/architecture/05-power-dark.png">
+  <img alt="The care team's side. care-coordination's worklist is read through the gateway by sync_worklist.py, which sends ids and codes only and upserts them into Dataverse (cases, case reasons, referrals) inside the Power Platform environment in the North America geography. The model-driven app shows them in views and forms, and the Cases view uses the CareLoop worklist control, a PCF component built on the design tokens. A new referral starts a Power Automate approval flow that waits for the care team lead to approve or reject it." src=".github/readme/architecture/05-power.png">
+</picture>
+
 The staff side is a model-driven Power App on Dataverse, built entirely from scripts in `power-platform/scripts/` so it can be recreated in any environment: `schema.py` creates the publisher, solution, choice sets and three tables (Case, Case reason, Referral) with alternate keys for idempotent upserts; `views_forms.py` shapes the views and forms; `sync_worklist.py` pushes the live care-coordination worklist in (ids and codes only, never names); `seed_referrals.py` and `seed_bulk.py` fill it with a deterministic synthetic dataset of 120 cases, 219 reasons and 60 referrals so every view has something to show. `make power-schema` and `make power-sync` run them.
 
 The default grid is replaced on the Cases view by a Power Apps component framework control, `power-platform/pcf/worklist/`, written in React against the shared design tokens (`apps/design-tokens`), so the worklist looks like the rest of CareLoop rather than a stock grid: a priority rail, counts by priority, filters for urgent and unassigned work, the reason behind every flag, and how long each case has waited.
@@ -640,6 +665,11 @@ Principles applied: build the staff app the way the services are built, from cod
 
 <details>
 <summary><strong>13. Imaging Lab</strong>: pretrained DenseNet-121 and a lung U-Net, PatchCore as the safety gate, a Python service behind a queue, a report draft the clinician rewrites</summary>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/architecture/07-imaging-dark.png">
+  <img alt="The imaging service. A clinician, for research use only, uploads a film through the YARP gateway, which checks the care team, to the FastAPI imaging API. The API stores the film in the Storage account and puts the study id on an Azure Service Bus queue. The imaging worker reads the film and the ONNX models from Storage, runs the safety gate (quality rules and PatchCore), then DenseNet and U-Net for findings and Grad-CAM, and writes the results to the imaging database. On request, the API asks the LangGraph report agent for a draft, which calls Claude with US-only processing; a clinician rewrites and signs every report." src=".github/readme/architecture/07-imaging.png">
+</picture>
 
 CareLoop v2 adds chest X-ray support for clinicians. Everything here is research use on public, de-identified data (Kermany pneumonia set, CC BY 4.0; NLM Montgomery and Shenzhen sets), and every result is clinician-only and labelled as such. The lab lives in `labs/imaging` (Python 3.12, uv, CPU-only PyTorch); the service in `services/imaging` (FastAPI) runs the exported ONNX models with no torch at all.
 
