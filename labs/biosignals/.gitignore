@@ -2,4 +2,4 @@
 data/raw/
 data/work/
 mlruns/
-mlflow.db
+mlflow.db*

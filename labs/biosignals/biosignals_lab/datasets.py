@@ -32,6 +32,10 @@ def download() -> None:
         wfdb.dl_database("mitdb", str(RAW / "mitdb"), records=[str(r) for r in DS1 + DS2])
     if not (RAW / "bidmc" / "bidmc53.dat").exists():
         wfdb.dl_database("bidmc", str(RAW / "bidmc"))
+    if not (RAW / "bidmc" / "bidmc53n.dat").exists():
+        # The RECORDS list names only the waveforms; the monitor numerics (the heart-rate reference) are separate files.
+        names = [f"bidmc{n:02d}n.{ext}" for n in range(1, 54) for ext in ("hea", "dat")]
+        wfdb.dl_files("bidmc", str(RAW / "bidmc"), names)
     if not (RAW / "har" / "UCI HAR Dataset").exists():
         with urllib.request.urlopen(HAR_URL, timeout=120) as r:
             outer = zipfile.ZipFile(io.BytesIO(r.read()))

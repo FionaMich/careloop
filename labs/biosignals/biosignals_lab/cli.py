@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -30,7 +31,9 @@ def _write(name: str, payload: dict) -> None:
 def _mlflow(run: str, params: dict, metrics: dict) -> None:
     import mlflow
 
-    mlflow.set_tracking_uri(f"sqlite:///{HERE / 'mlflow.db'}")
+    # Plain files rather than SQLite: SQLite's many small synced writes stall on a spinning disk.
+    os.environ.setdefault("MLFLOW_ALLOW_FILE_STORE", "true")
+    mlflow.set_tracking_uri(os.environ.get("MLFLOW_TRACKING_URI", (HERE / "mlruns").as_uri()))
     mlflow.set_experiment("careloop-biosignals")
     with mlflow.start_run(run_name=run):
         mlflow.log_params(params)

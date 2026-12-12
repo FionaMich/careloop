@@ -1,0 +1,34 @@
+{
+  "threshold": 0.01455945149064064,
+  "threshold_rule": "95% specificity on normal beats of held-out DS1 records",
+  "sha256": "dcd46143ab9702d3140635928621cc01cc559c6339899c481164445b9968ac58",
+  "trained": "2026-12-12T06:54:34+00:00",
+  "training_records": [
+    "109",
+    "122",
+    "205",
+    "118",
+    "209",
+    "208",
+    "215",
+    "201",
+    "203",
+    "106",
+    "207",
+    "115",
+    "101",
+    "116",
+    "112",
+    "223",
+    "114"
+  ],
+  "calibration_records": [
+    "230",
+    "220",
+    "108",
+    "119",
+    "124"
+  ],
+  "dataset": "MIT-BIH Arrhythmia Database v1.0.0 (PhysioNet, ODC-By 1.0)",
+  "intended_use": "Research use; flags beats for a clinician to review. Never a diagnosis."
+}
