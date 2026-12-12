@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using CareLoop.Assistant.Infrastructure;
 using CareLoop.Assistant.Retrieval;
@@ -9,12 +10,13 @@ public sealed class TracingTests
     [Fact]
     public async Task A_turn_emits_one_span_per_stage_with_counts_and_never_the_question_text()
     {
-        var all = new List<Activity>();
+        // Spans from tests running in parallel stop on other threads; a List can drop items under concurrent Add.
+        var all = new ConcurrentQueue<Activity>();
         using var listener = new ActivityListener
         {
             ShouldListenTo = source => source.Name == AssistantTelemetry.SourceName,
             Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
-            ActivityStopped = all.Add,
+            ActivityStopped = all.Enqueue,
         };
         ActivitySource.AddActivityListener(listener);
         var secret = $"unique-{Guid.NewGuid():N}";
