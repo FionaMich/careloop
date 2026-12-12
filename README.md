@@ -902,6 +902,12 @@ Release [`demo-2026-12-11`](https://github.com/FionaMich/careloop/releases/tag/d
 
 Release [`demo-2026-12-11-imaging`](https://github.com/FionaMich/careloop/releases/tag/demo-2026-12-11-imaging). Three minutes, narrated. Every number comes from `labs/imaging/results/`, and the sensitivity of 0.87 is shown as a miss against its 0.90 target rather than rounded up. The service scene is a real upload to the imaging service on AKS: the synthetic film passes the quality rules, the gate scores it 47.95 against a threshold of 33.63, the classifier never runs, and the result still names each model and the hash of its weights.
 
+### Demo video: CareLoop v4 care network (12 December 2026)
+
+[![Two-minute care network demo: the CareLoop Connector's four read-only tools, the biosignals service where rules decide and the model only explains, the consent, referral and AI provenance contracts with their 17 tests, and approvals that need a verified licence](.github/readme/22-care-network-ledger/02-demo-video.jpg)](https://github.com/FionaMich/careloop/releases/download/demo-2026-12-12-network/careloop-v4-network-demo-2026-12-12.mp4)
+
+Release [`demo-2026-12-12-network`](https://github.com/FionaMich/careloop/releases/tag/demo-2026-12-12-network). Two minutes, narrated. Every terminal is real test output from 12 December 2026, with long test names shortened to fit. It says plainly what runs against a stand-in: the ledger rules run without a Fabric network, and licence checks run against a fake in place of Entra Verified ID.
+
 ### Demo video: CareLoop v3 Biosignals Lab (12 December 2026)
 
 [![Two-minute Biosignals Lab demo: the quality gate, two ECG strips from people the model never saw with all five ventricular beats flagged and ten of eleven supraventricular beats missed, and the measured results](.github/readme/17-biosignals-lab/02-demo-video.jpg)](https://github.com/FionaMich/careloop/releases/download/demo-2026-12-12-biosignals/careloop-v3-biosignals-demo-2026-12-12.mp4)
