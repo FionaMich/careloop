@@ -6,6 +6,11 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace CareLoop.CareCoordination.Tests;
 
+// Writes about 1,400 cases into the shared database; run alone so it does not starve the event-driven tests' waits.
+[CollectionDefinition(DisableParallelization = true)]
+public sealed class CohortBackfillCollection;
+
+[Collection(typeof(CohortBackfillCollection))]
 public sealed class CohortBackfillTests(IntegrationFixture fixture)
 {
     [Fact]
