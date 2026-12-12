@@ -1,6 +1,6 @@
 image:
   repository: crcareloopdevcus8a56.azurecr.io/careloop/imaging
-  tag: "026ea2d2bb12"
+  tag: "3805b3a0f89a"
 # One small node in dev: one API replica, worker scales 0 to 2 on the Service Bus queue.
 replicaCount: 1
 keda:
