@@ -1,8 +1,22 @@
 type EntityRecord = ComponentFramework.PropertyHelper.DataSetApi.EntityRecord;
 
 // Option values share the publisher's 54321 prefix; the last digit is the enum order from care-coordination.
-const PRIORITY_TONE: Record<number, string> = { 0: "low", 1: "medium", 2: "high", 3: "high" };
+const PRIORITY_TONE: Record<number, string> = { 0: "low", 1: "medium", 2: "high", 3: "urgent" };
 const PRIORITY_RANK = (v: number | null) => (v == null ? -1 : v % 10);
+
+export interface Reason {
+    text: string;
+    code: string;
+    acknowledged: boolean;
+}
+
+// care-coordination writes each reason as "Text (RULE-CODE)" with an optional " acknowledged" suffix.
+export function parseReason(raw: string): Reason | null {
+    const s = raw.trim();
+    if (!s) return null;
+    const m = /^(.*?)\s*\(([^)]+)\)\s*(acknowledged)?$/.exec(s);
+    return m ? { text: m[1], code: m[2], acknowledged: !!m[3] } : { text: s, code: "", acknowledged: false };
+}
 
 export interface Row {
     id: string;
@@ -15,7 +29,7 @@ export interface Row {
     tier: string;
     state: string;
     assignedTo: string;
-    reasons: string[];
+    reasons: Reason[];
     openedAt: Date | null;
 }
 
@@ -35,7 +49,7 @@ export function toRow(r: EntityRecord): Row {
         tier: text("cl_tier"),
         state: text("cl_state"),
         assignedTo: text("cl_assignedto"),
-        reasons: text("cl_reasonsummary").split(";").map((s) => s.trim()).filter(Boolean),
+        reasons: text("cl_reasonsummary").split(";").map(parseReason).filter((x): x is Reason => x !== null),
         openedAt: opened ? new Date(opened) : null,
     };
 }

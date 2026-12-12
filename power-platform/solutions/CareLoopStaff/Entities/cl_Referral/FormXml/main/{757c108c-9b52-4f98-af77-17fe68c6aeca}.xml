@@ -7,20 +7,20 @@
     <FormActivationState>1</FormActivationState>
     <form>
       <tabs>
-        <tab verticallayout="true" id="{568671ae-70fb-4e8f-99b6-1d767f75e055}" IsUserDefined="1">
+        <tab verticallayout="true" id="{67c0416c-1c6d-4a5b-af32-aa1624aff9ef}" IsUserDefined="1">
           <labels>
             <label description="Summary" languagecode="1033" />
           </labels>
           <columns>
             <column width="50%">
               <sections>
-                <section showlabel="true" showbar="false" IsUserDefined="1" id="{4542bfd3-6089-4a6f-83b6-afe0ec75c158}" columns="11">
+                <section showlabel="true" showbar="false" IsUserDefined="1" id="{685b1d40-bc66-4953-95c9-9cf82d8752b3}" columns="11">
                   <labels>
                     <label description="Details (ids and codes only; the chart holds names)" languagecode="1033" />
                   </labels>
                   <rows>
                     <row>
-                      <cell id="{f3d9277b-e817-4eba-b116-69d7efbb2a98}">
+                      <cell id="{140c7d8e-89ab-4796-8a38-a3e04deb1e75}">
                         <labels>
                           <label description="Referral" languagecode="1033" />
                         </labels>
@@ -28,7 +28,7 @@
                       </cell>
                     </row>
                     <row>
-                      <cell id="{d8088808-dee9-457b-ac42-9d881ecfbfdb}">
+                      <cell id="{e456e4be-d758-4396-bc92-77f078defb01}">
                         <labels>
                           <label description="Patient id" languagecode="1033" />
                         </labels>
@@ -36,7 +36,7 @@
                       </cell>
                     </row>
                     <row>
-                      <cell id="{798c2394-755e-4d6d-8930-c08ffcbe2353}">
+                      <cell id="{43f9cb2c-f6ef-4906-be14-f3e5e315440a}">
                         <labels>
                           <label description="Case" languagecode="1033" />
                         </labels>
@@ -44,7 +44,7 @@
                       </cell>
                     </row>
                     <row>
-                      <cell id="{71b9b977-10ab-4ec5-a8be-878d0491c0d8}">
+                      <cell id="{5098128d-7e2f-44c3-9f44-4c92a27bc9f9}">
                         <labels>
                           <label description="To specialty" languagecode="1033" />
                         </labels>
@@ -52,7 +52,7 @@
                       </cell>
                     </row>
                     <row>
-                      <cell id="{ee65643d-977a-4ad8-b9e9-67e7cf24cff4}">
+                      <cell id="{b4d10e2e-59d2-4743-8153-e65c0b61b4d4}">
                         <labels>
                           <label description="Urgency" languagecode="1033" />
                         </labels>
@@ -60,7 +60,7 @@
                       </cell>
                     </row>
                     <row>
-                      <cell id="{2c66090a-7a35-4790-9570-cfe6be5be363}">
+                      <cell id="{a7fa2ce4-4c52-401f-b9d0-579e50b4dbb5}">
                         <labels>
                           <label description="Status" languagecode="1033" />
                         </labels>
@@ -68,7 +68,7 @@
                       </cell>
                     </row>
                     <row>
-                      <cell id="{466c43fb-2032-4f8c-b841-f2b55219cffb}">
+                      <cell id="{44d53fb1-4f70-486c-906d-12bf20931a46}">
                         <labels>
                           <label description="Sent at" languagecode="1033" />
                         </labels>
@@ -76,7 +76,7 @@
                       </cell>
                     </row>
                     <row>
-                      <cell id="{9301433f-0d78-4697-8d1c-2f99f30c262b}">
+                      <cell id="{49e0d9d7-1bf9-46bb-bacc-bc8f2fad8424}">
                         <labels>
                           <label description="Due by" languagecode="1033" />
                         </labels>
@@ -84,7 +84,7 @@
                       </cell>
                     </row>
                     <row>
-                      <cell id="{fd68436c-5775-43fe-b319-c8ddef63f451}">
+                      <cell id="{2947acff-8ede-4957-8bd7-29eab6a2ded4}">
                         <labels>
                           <label description="Seen at" languagecode="1033" />
                         </labels>
@@ -92,7 +92,7 @@
                       </cell>
                     </row>
                     <row>
-                      <cell id="{575b3f46-4e9c-433b-8a37-915825309ee8}">
+                      <cell id="{af9df3b5-fa9c-42d2-a7c1-2dfd6efc45c2}">
                         <labels>
                           <label description="Accepted by (staff id)" languagecode="1033" />
                         </labels>
@@ -100,7 +100,7 @@
                       </cell>
                     </row>
                     <row>
-                      <cell id="{1aa75a99-90ac-4484-81c8-908bf632b7bd}">
+                      <cell id="{c8dfbcec-e534-4490-9102-153b9f78eef0}">
                         <labels>
                           <label description="Notes (no patient details)" languagecode="1033" />
                         </labels>
@@ -108,7 +108,7 @@
                       </cell>
                     </row>
                     <row>
-                      <cell id="{298306fd-e684-4d0a-9681-bf57a37b0a07}">
+                      <cell id="{d4e69d69-4f86-4a0f-b392-b38357d20867}">
                         <labels>
                           <label description="Owner" languagecode="1033" />
                         </labels>
@@ -121,13 +121,13 @@
             </column>
             <column width="50%">
               <sections>
-                <section showlabel="false" showbar="false" id="{821027f6-f67e-4ef1-8281-123d5f20826a}" IsUserDefined="0" height="auto">
+                <section showlabel="false" showbar="false" id="{f80b1329-4ebe-461c-ad00-d12eaf77b007}" IsUserDefined="0" height="auto">
                   <labels>
                     <label description="Notes" languagecode="1033" />
                   </labels>
                   <rows>
                     <row>
-                      <cell showlabel="false" rowspan="10" auto="false" id="{daeb2d59-c84c-400f-9e5e-647e85a9e88e}">
+                      <cell showlabel="false" rowspan="10" auto="false" id="{43ff1877-e763-4e67-83b7-27f2ace11023}">
                         <labels>
                           <label description="Timeline" languagecode="1033" />
                         </labels>
@@ -154,6 +154,36 @@
           </columns>
         </tab>
       </tabs>
+      <header id="{e251841a-57b0-417b-8741-ba9d68ede063}" celllabelposition="Top" columns="1111" labelwidth="115" celllabelalignment="Left">
+        <rows>
+          <row>
+            <cell id="{38fa5786-c14f-40a5-80d4-1501935a2537}">
+              <labels>
+                <label description="Urgency" languagecode="1033" />
+              </labels>
+              <control id="header_cl_urgency" classid="{3EF39988-22BB-4f0b-BBBE-64B5A3748AEE}" datafieldname="cl_urgency" disabled="true" />
+            </cell>
+            <cell id="{b9a99d2c-1840-48b4-8069-4f8557c0addb}">
+              <labels>
+                <label description="Status" languagecode="1033" />
+              </labels>
+              <control id="header_cl_status" classid="{3EF39988-22BB-4f0b-BBBE-64B5A3748AEE}" datafieldname="cl_status" disabled="true" />
+            </cell>
+            <cell id="{44b3add9-2658-4231-a08e-d091a2e64dfe}">
+              <labels>
+                <label description="Accepted by (staff id)" languagecode="1033" />
+              </labels>
+              <control id="header_cl_acceptedby" classid="{4273EDBD-AC1D-40d3-9FB2-095C621B552D}" datafieldname="cl_acceptedby" disabled="true" />
+            </cell>
+            <cell id="{d12d5c68-878f-482a-91fc-09a8079c4e6b}">
+              <labels>
+                <label description="Due by" languagecode="1033" />
+              </labels>
+              <control id="header_cl_dueby" classid="{5B773807-9FB2-42db-97C3-7A91EFF8ADFF}" datafieldname="cl_dueby" disabled="true" />
+            </cell>
+          </row>
+        </rows>
+      </header>
     </form>
     <IsCustomizable>1</IsCustomizable>
     <CanBeDeleted>1</CanBeDeleted>

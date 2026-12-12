@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <manifest>
-  <control namespace="CareLoop" constructor="Worklist" version="0.1.0" display-name-key="CareLoop worklist" description-key="Risk-sorted case list in the CareLoop visual language: priority rail, reason behind every flag, ids not names." control-type="virtual">
+  <control namespace="CareLoop" constructor="Worklist" version="0.2.1" display-name-key="CareLoop worklist" description-key="Risk-sorted case list in the CareLoop visual language: priority rail, reason behind every flag, ids not names." control-type="virtual">
     <external-service-usage enabled="false"></external-service-usage>
     <data-set name="cases" display-name-key="Cases">
     </data-set>

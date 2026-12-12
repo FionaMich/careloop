@@ -30,5 +30,17 @@
       <iscustomizable>1</iscustomizable>
       <value>1</value>
     </appsetting>
+    <appsetting settingdefinitionid.uniquename="CustomThemeDefinition">
+      <iscustomizable>1</iscustomizable>
+      <value>cl_/careloop/theme.xml</value>
+    </appsetting>
+    <appsetting settingdefinitionid.uniquename="HeaderAndNavigationRefresh">
+      <iscustomizable>1</iscustomizable>
+      <value>1</value>
+    </appsetting>
+    <appsetting settingdefinitionid.uniquename="NewLookAlwaysOn">
+      <iscustomizable>1</iscustomizable>
+      <value>true</value>
+    </appsetting>
   </appsettings>
 </AppModule>

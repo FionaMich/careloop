@@ -7,20 +7,20 @@
     <FormActivationState>1</FormActivationState>
     <form>
       <tabs>
-        <tab verticallayout="true" id="{c31926b4-dea0-4d9b-ac4b-a12c55f22037}" IsUserDefined="1">
+        <tab verticallayout="true" id="{2a98897b-3da6-402e-8d37-6f080c3bc464}" IsUserDefined="1">
           <labels>
             <label description="Summary" languagecode="1033" />
           </labels>
           <columns>
             <column width="50%">
               <sections>
-                <section showlabel="true" showbar="false" IsUserDefined="1" id="{6e584e3c-91d1-41fc-9c6a-f66cda38f1fa}" columns="11">
+                <section showlabel="true" showbar="false" IsUserDefined="1" id="{2944e64e-9f83-48ca-9c08-7761f23fe380}" columns="11">
                   <labels>
                     <label description="Details (ids and codes only; the chart holds names)" languagecode="1033" />
                   </labels>
                   <rows>
                     <row>
-                      <cell id="{647aacaa-2836-4c45-8cce-cb6e99ec6b05}">
+                      <cell id="{2f2292d4-56a7-4f3b-8cbd-eba26f8b4753}">
                         <labels>
                           <label description="Case reference" languagecode="1033" />
                         </labels>
@@ -28,7 +28,7 @@
                       </cell>
                     </row>
                     <row>
-                      <cell id="{a949f2d6-a519-4434-beb6-250ad9938947}">
+                      <cell id="{afee1630-51e4-40ec-9f56-1ac4f9fa5c58}">
                         <labels>
                           <label description="CareLoop case id" languagecode="1033" />
                         </labels>
@@ -36,7 +36,7 @@
                       </cell>
                     </row>
                     <row>
-                      <cell id="{ec0d2d12-27fa-48bf-b289-f04590a62f30}">
+                      <cell id="{d5ce9cf7-4565-41d1-b99e-1953f7313204}">
                         <labels>
                           <label description="Patient id" languagecode="1033" />
                         </labels>
@@ -44,7 +44,7 @@
                       </cell>
                     </row>
                     <row>
-                      <cell id="{632ae5b8-30f8-40c7-b5d1-7c2b17a1a928}">
+                      <cell id="{f4260788-6567-4956-a7e1-f6ac1aa42365}">
                         <labels>
                           <label description="Programme" languagecode="1033" />
                         </labels>
@@ -52,7 +52,7 @@
                       </cell>
                     </row>
                     <row>
-                      <cell id="{66b32227-e8db-45f1-9a0b-1b7fbd31dd29}">
+                      <cell id="{da6cc41d-134b-4322-b5f5-46f5f7759cbd}">
                         <labels>
                           <label description="Care tier" languagecode="1033" />
                         </labels>
@@ -60,7 +60,7 @@
                       </cell>
                     </row>
                     <row>
-                      <cell id="{5baa1da9-f33c-473f-8e86-664235c259c2}">
+                      <cell id="{4fe035b8-50e0-4e7c-8e54-951d70258152}">
                         <labels>
                           <label description="Priority" languagecode="1033" />
                         </labels>
@@ -68,7 +68,7 @@
                       </cell>
                     </row>
                     <row>
-                      <cell id="{3b515f67-23b1-437a-9779-fb2ab2b47f51}">
+                      <cell id="{28a869b1-2689-4108-9675-1aa95d81822f}">
                         <labels>
                           <label description="State" languagecode="1033" />
                         </labels>
@@ -76,7 +76,7 @@
                       </cell>
                     </row>
                     <row>
-                      <cell id="{a68a1419-d665-4f06-a47f-79038df8a377}">
+                      <cell id="{5227fbec-db58-4950-86b3-db785b26d177}">
                         <labels>
                           <label description="Opened at" languagecode="1033" />
                         </labels>
@@ -84,7 +84,7 @@
                       </cell>
                     </row>
                     <row>
-                      <cell id="{58dd7865-69a5-48ad-9d06-0dd1f3abb871}">
+                      <cell id="{7d4acdaf-20f8-44d1-9334-b394d3148f4c}">
                         <labels>
                           <label description="Closed at" languagecode="1033" />
                         </labels>
@@ -92,7 +92,7 @@
                       </cell>
                     </row>
                     <row>
-                      <cell id="{1aff3425-d9bf-4f73-83c0-b65e5cf9b1a1}">
+                      <cell id="{27595360-c11a-4cc7-be73-a3a94e9fb302}">
                         <labels>
                           <label description="Assigned to (staff id)" languagecode="1033" />
                         </labels>
@@ -100,7 +100,7 @@
                       </cell>
                     </row>
                     <row>
-                      <cell id="{e1299729-a283-4d7b-b146-d78149c8e9a7}">
+                      <cell id="{6926faa6-1d91-493c-9f2c-3460a660bcf7}">
                         <labels>
                           <label description="Outcome code" languagecode="1033" />
                         </labels>
@@ -108,7 +108,7 @@
                       </cell>
                     </row>
                     <row>
-                      <cell id="{cbcb7692-5c02-4eab-86d2-ee83dcec89f4}">
+                      <cell id="{ee24b275-3675-4be9-bcb4-01f55f5d6845}">
                         <labels>
                           <label description="Why it is here" languagecode="1033" />
                         </labels>
@@ -116,7 +116,7 @@
                       </cell>
                     </row>
                     <row>
-                      <cell id="{dfe77f40-e30b-4f47-97a3-ddfc41097cc0}">
+                      <cell id="{5efca793-9af2-45b1-aff0-57cf587572a2}">
                         <labels>
                           <label description="Synced from CareLoop at" languagecode="1033" />
                         </labels>
@@ -124,7 +124,7 @@
                       </cell>
                     </row>
                     <row>
-                      <cell id="{a0da8396-c264-41e6-99cd-f60d7e0b822d}">
+                      <cell id="{63eabd60-afd2-48f5-87a9-ae6223f46e3c}">
                         <labels>
                           <label description="Owner" languagecode="1033" />
                         </labels>
@@ -137,13 +137,13 @@
             </column>
             <column width="50%">
               <sections>
-                <section showlabel="true" showbar="false" id="{77e2884a-3592-4e6d-afe7-669760609fe8}" IsUserDefined="1" columns="1">
+                <section showlabel="true" showbar="false" id="{e668b1db-ae02-4b60-80df-c6335c8eb20b}" IsUserDefined="1" columns="1">
                   <labels>
                     <label description="Why this case is on the worklist" languagecode="1033" />
                   </labels>
                   <rows>
                     <row>
-                      <cell id="{e75f34c7-c287-42d2-b4a9-a8ffb0b02f95}" showlabel="false" rowspan="8" auto="false">
+                      <cell id="{4533ea98-9ec6-4a74-af2d-c3466f534dcc}" showlabel="false" rowspan="8" auto="false">
                         <labels>
                           <label description="Reasons" languagecode="1033" />
                         </labels>
@@ -168,13 +168,13 @@
                     <row />
                   </rows>
                 </section>
-                <section showlabel="false" showbar="false" id="{97aa1913-73bd-4c82-8fff-1723408f252c}" IsUserDefined="0" height="auto">
+                <section showlabel="false" showbar="false" id="{22a736fb-da08-4303-8ca4-b7f113e4c4aa}" IsUserDefined="0" height="auto">
                   <labels>
                     <label description="Notes" languagecode="1033" />
                   </labels>
                   <rows>
                     <row>
-                      <cell showlabel="false" rowspan="10" auto="false" id="{b2e31c4c-e0f4-4505-bfbd-bc08d6452ac5}">
+                      <cell showlabel="false" rowspan="10" auto="false" id="{c447ff4c-a0e3-4393-b33f-b9ab81271881}">
                         <labels>
                           <label description="Timeline" languagecode="1033" />
                         </labels>
@@ -201,6 +201,36 @@
           </columns>
         </tab>
       </tabs>
+      <header id="{3b8508cc-400e-49be-b1d0-05523b0db73d}" celllabelposition="Top" columns="1111" labelwidth="115" celllabelalignment="Left">
+        <rows>
+          <row>
+            <cell id="{416c4324-9eff-44d9-9945-a3b5672dfe03}">
+              <labels>
+                <label description="Priority" languagecode="1033" />
+              </labels>
+              <control id="header_cl_priority" classid="{3EF39988-22BB-4f0b-BBBE-64B5A3748AEE}" datafieldname="cl_priority" disabled="true" />
+            </cell>
+            <cell id="{3a9e3856-d0a7-4bf7-b2b8-1cfd8fd354b2}">
+              <labels>
+                <label description="State" languagecode="1033" />
+              </labels>
+              <control id="header_cl_state" classid="{3EF39988-22BB-4f0b-BBBE-64B5A3748AEE}" datafieldname="cl_state" disabled="true" />
+            </cell>
+            <cell id="{b776d3ef-f5aa-4046-9e43-86d2e51ca6dc}">
+              <labels>
+                <label description="Assigned to (staff id)" languagecode="1033" />
+              </labels>
+              <control id="header_cl_assignedto" classid="{4273EDBD-AC1D-40d3-9FB2-095C621B552D}" datafieldname="cl_assignedto" disabled="true" />
+            </cell>
+            <cell id="{b5597c1a-afa0-474b-b00d-cbd377beb82c}">
+              <labels>
+                <label description="Opened at" languagecode="1033" />
+              </labels>
+              <control id="header_cl_openedat" classid="{5B773807-9FB2-42db-97C3-7A91EFF8ADFF}" datafieldname="cl_openedat" disabled="true" />
+            </cell>
+          </row>
+        </rows>
+      </header>
     </form>
     <IsCustomizable>1</IsCustomizable>
     <CanBeDeleted>1</CanBeDeleted>

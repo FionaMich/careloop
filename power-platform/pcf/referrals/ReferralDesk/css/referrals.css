@@ -1,0 +1,45 @@
+/* CareLoop referral desk control. Tokens come from apps/design-tokens (css/tokens.css, generated at build). */
+.cl-rd { --cl-mono: ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, monospace; font-family: var(--cl-font-sans); font-size: var(--cl-type-md-size); line-height: var(--cl-type-md-line); color: var(--cl-color-text); background: var(--cl-color-paper); padding: var(--cl-space-6) var(--cl-space-8) var(--cl-space-8); flex: 1 1 auto; min-width: 0; min-height: 100%; box-sizing: border-box; -webkit-font-smoothing: antialiased; }
+.cl-rd *, .cl-rd *::before, .cl-rd *::after { box-sizing: border-box; }
+.cl-rd h1, .cl-rd h2, .cl-rd p, .cl-rd ol { margin: 0; }
+
+.cl-rd-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--cl-space-8); margin-bottom: var(--cl-space-6); }
+.cl-rd-title { font-size: var(--cl-type-xl-size); line-height: var(--cl-type-xl-line); font-weight: 600; letter-spacing: -0.01em; color: var(--cl-color-primary); font-variant-numeric: tabular-nums lining-nums; }
+.cl-rd-sub { color: var(--cl-color-text-muted); margin-top: var(--cl-space-1); font-variant-numeric: tabular-nums; }
+.cl-rd-synthetic { font-size: var(--cl-type-xs-size); line-height: var(--cl-type-xs-line); color: var(--cl-color-text-muted); padding: 2px var(--cl-space-2); border: 1px solid var(--cl-color-line); border-radius: var(--cl-radius-sm); white-space: nowrap; }
+
+.cl-rd-group + .cl-rd-group { margin-top: var(--cl-space-6); }
+.cl-rd-group-title { display: flex; align-items: baseline; gap: var(--cl-space-2); font-size: var(--cl-type-md-size); line-height: var(--cl-type-md-line); font-weight: 600; color: var(--cl-color-primary); margin-bottom: var(--cl-space-2); }
+.cl-rd-group-title span { font-family: var(--cl-mono); font-size: var(--cl-type-xs-size); font-weight: 400; color: var(--cl-color-text-muted); }
+.cl-rd-group.is-overdue .cl-rd-group-title { color: var(--cl-color-accent); }
+
+.cl-rd-list { list-style: none; padding: 0; border: 1px solid var(--cl-color-line); border-radius: var(--cl-radius-lg); overflow: hidden; }
+.cl-rd-item { display: grid; grid-template-columns: minmax(240px, 1fr) 72px 220px 140px 132px; align-items: center; gap: var(--cl-space-6); padding: var(--cl-space-3) var(--cl-space-4) var(--cl-space-3) var(--cl-space-5); background: var(--cl-color-paper); cursor: pointer; transition: background var(--cl-motion-fast) var(--cl-motion-ease); box-shadow: inset 3px 0 0 var(--tone, transparent); }
+.cl-rd-item + .cl-rd-item { border-top: 1px solid var(--cl-color-line); }
+.cl-rd-item:hover { background: var(--cl-color-card); }
+.cl-rd-item:focus-visible { outline: 2px solid var(--cl-color-focus); outline-offset: -2px; }
+.cl-rd-item.urgency-urgent { --tone: var(--cl-color-high); }
+.cl-rd-item.urgency-soon { --tone: var(--cl-color-medium); }
+.cl-rd-item.urgency-routine { --tone: var(--cl-color-line-strong); }
+
+.cl-rd-what { min-width: 0; }
+.cl-rd-name { display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cl-rd-line2 { display: block; color: var(--cl-color-text-muted); font-size: var(--cl-type-sm-size); line-height: var(--cl-type-sm-line); margin-top: 2px; }
+.cl-rd-mono { font-family: var(--cl-mono); font-size: 0.9em; }
+.cl-rd-urgency { font-size: var(--cl-type-sm-size); color: var(--cl-color-text-muted); }
+.cl-rd-item.urgency-urgent .cl-rd-urgency { color: var(--cl-color-high); font-weight: 600; }
+.cl-rd-who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cl-rd-due { text-align: right; font-size: var(--cl-type-sm-size); font-variant-numeric: tabular-nums; color: var(--cl-color-text-muted); white-space: nowrap; }
+.cl-rd-due.is-late { color: var(--cl-color-accent); font-weight: 600; }
+
+/* Signature: the referral track. Four stops on a line, filled up to the current one, which carries its name. */
+.cl-rd-track { display: grid; grid-template-columns: repeat(4, 1fr); position: relative; }
+.cl-rd-track::before { content: ""; position: absolute; left: 5px; right: calc(25% - 5px); top: 4px; height: 2px; background: var(--cl-color-line); }
+.cl-rd-stop { position: relative; display: flex; flex-direction: column; gap: var(--cl-space-1); min-height: 30px; }
+.cl-rd-stop i { width: 10px; height: 10px; border-radius: 50%; background: var(--cl-color-paper); border: 2px solid var(--cl-color-line-strong); position: relative; z-index: 1; }
+.cl-rd-stop.is-done i { background: var(--cl-color-primary); border-color: var(--cl-color-primary); }
+.cl-rd-stop.is-done::after { content: ""; position: absolute; left: 5px; right: -5px; top: 4px; height: 2px; background: var(--cl-color-primary); }
+.cl-rd-stop.is-now i { border-color: var(--cl-color-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--cl-color-primary) 18%, transparent); }
+.cl-rd-stop b { font-size: var(--cl-type-xs-size); line-height: var(--cl-type-xs-line); font-weight: 500; color: var(--cl-color-primary); white-space: nowrap; }
+
+.cl-rd-empty { padding: var(--cl-space-10); text-align: center; color: var(--cl-color-text-muted); border: 1px dashed var(--cl-color-line-strong); border-radius: var(--cl-radius-lg); }

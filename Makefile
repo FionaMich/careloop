@@ -4,7 +4,7 @@ SHELL := /bin/bash
 DOTNET ?= $(shell command -v dotnet 2>/dev/null || echo $(HOME)/.dotnet/dotnet)
 COMPOSE := docker compose
 
-.PHONY: help lab-test lab-data bio-test bio-data bio-train imaging-test imaging-models-push imaging-key load-imaging load-imaging-aks interview ollama-pull power-schema power-sync power-export power-pcf new-service test-template up down seed seed-cohort test test-edge test-e2e test-contract eval chaos load load-aks assistant-key cluster-up screenshots chain chain-bench deploy destroy test-all build mobile test-mobile
+.PHONY: help lab-test lab-data bio-test bio-data bio-train imaging-test imaging-models-push imaging-key load-imaging load-imaging-aks interview ollama-pull power-schema power-sync power-export power-pcf power-theme new-service test-template up down seed seed-cohort test test-edge test-e2e test-contract eval chaos load load-aks assistant-key cluster-up screenshots chain chain-bench deploy destroy test-all build mobile test-mobile
 
 help: ## List commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -148,6 +148,9 @@ test-mobile: ## Patient app unit tests: red-flag rules, sync queue, conflict rul
 power-schema: ## Create or update the Dataverse tables, views and forms for the staff app (az login as the Power Platform user first)
 	AZURE_CONFIG_DIR=$${AZURE_CONFIG_DIR:-$(HOME)/.azure-careloop-pp} python3 power-platform/scripts/schema.py && AZURE_CONFIG_DIR=$${AZURE_CONFIG_DIR:-$(HOME)/.azure-careloop-pp} python3 power-platform/scripts/views_forms.py
 
+power-theme: ## Apply the CareLoop theme, logo and navigation icons to the care-team app, then publish it
+	AZURE_CONFIG_DIR=$${AZURE_CONFIG_DIR:-$(HOME)/.azure-careloop-pp} python3 power-platform/scripts/theme.py
+
 power-sync: ## Push the live worklist (ids and codes only) from the gateway into Dataverse, then the bulk synthetic cases and referrals
 	AZURE_CONFIG_DIR=$${AZURE_CONFIG_DIR:-$(HOME)/.azure-careloop-pp} python3 power-platform/scripts/sync_worklist.py $${GATEWAY_URL:-http://localhost:8080} && AZURE_CONFIG_DIR=$${AZURE_CONFIG_DIR:-$(HOME)/.azure-careloop-pp} python3 power-platform/scripts/seed_referrals.py && AZURE_CONFIG_DIR=$${AZURE_CONFIG_DIR:-$(HOME)/.azure-careloop-pp} python3 power-platform/scripts/seed_bulk.py
 
@@ -157,8 +160,8 @@ power-export: ## Export the CareLoopStaff solution from Dataverse and unpack it 
 	rm -f power-platform/solutions/CareLoopStaff/environmentvariabledefinitions/*/environmentvariablevalues.json  # per-environment values stay out of git
 	rm -f /tmp/CareLoopStaff.zip
 
-power-pcf: ## Build, test and push the worklist code component to the current pac environment
-	cd power-platform/pcf/worklist && npm test && npm run build && pac pcf push --publisher-prefix cl
+power-pcf: ## Build, test and push the worklist and referral desk code components to the current pac environment
+	for c in worklist referrals; do (cd power-platform/pcf/$$c && npm test && PP_TOOLS_TELEMETRY_OPTOUT=1 pac pcf push --solution-unique-name CareLoopStaff) || exit 1; done
 
 test-all: build test-template test test-edge test-mobile lab-test bio-test imaging-test test-e2e test-contract test-mcp eval chaos ## Everything, as CI runs it
 
