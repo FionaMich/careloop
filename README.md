@@ -487,24 +487,24 @@ Principles applied: aggregate on the server, explore on the client from exact pa
 <details>
 <summary><strong>08. Patient mobile app</strong>: Expo and React Native, offline first, encrypted SQLite, on-device red flags</summary>
 
-`apps/mobile` is the patient's app: Today, Medicine, Readings, Check-in, Tracker and Settings. It is offline first. Every reading is written to a local SQLCipher-encrypted SQLite database first (a 32-byte key generated on the device and kept in the secure store) and queued in an outbox; the outbox flushes oldest first when the network is back, uses the reading's own id as the idempotency key so a retry never records twice, stops at the first network failure, and drops anything the server rejected for good. Each table module opens with its written conflict rule: readings are append only, medicine events are last writer wins by device time, the care plan is server wins. A referral is never shown as confirmed until the clinic confirms it. Signing out wipes the local store.
+`apps/mobile` is the patient's app: five tabs with icons (Today, Medicines, Readings, Check-in and Care) and a profile screen behind the avatar. It is offline first. Every reading is written to a local SQLCipher-encrypted SQLite database first (a 32-byte key generated on the device and kept in the secure store) and queued in an outbox; the outbox flushes oldest first when the network is back, uses the reading's own id as the idempotency key so a retry never records twice, stops at the first network failure, and drops anything the server rejected for good. Each table module opens with its written conflict rule: readings are append only, medicine events are last writer wins by device time, the care plan is server wins. A referral is never shown as confirmed until the clinic confirms it. Signing out wipes the local store.
 
 Red flags are checked on the device before anything else: systolic at or above 180 or diastolic at or above 120, glucose under 3.0 or over 25 mmol/L, pulse under 40 or over 130 show an emergency banner that tells the patient to call 911 or the care team and never reach any assistant. The rules are a pure function with their own tests. The same ink and coral tokens drive both colour schemes through the React Native build of `apps/design-tokens`, and every screen carries the synthetic data label.
 
 <table>
 <tr>
-<td><img src=".github/readme/08-mobile-app/01-today-light.jpg" alt="Today screen in light mode: medicines due, latest blood pressure, weight and pulse cards, and open items showing all readings sent" width="260"></td>
-<td><img src=".github/readme/08-mobile-app/02-readings-light.jpg" alt="Readings screen in light mode: record a reading form and the history list" width="260"></td>
-<td><img src=".github/readme/08-mobile-app/03-medicines-light.jpg" alt="Medicine screen in light mode: each medicine with dose, times and taken or missed actions, warfarin tagged high risk" width="260"></td>
+<td><img src=".github/readme/08-mobile-app/01-today-light.jpg" alt="Today screen in light mode: the synthetic data tag, the dose due now with Taken and Missed, doses taken so far, and the latest blood pressure, pulse and weight cards; tab bar with icons" width="260"></td>
+<td><img src=".github/readme/08-mobile-app/02-medicines-light.jpg" alt="Medicines screen in light mode: furosemide and warfarin with each dose time, Taken and Missed, and warfarin tagged that the care team decides on missed doses" width="260"></td>
+<td><img src=".github/readme/08-mobile-app/03-readings-light.jpg" alt="Readings screen in light mode: blood pressure, pulse, glucose and weight choices, the entry form and the history marked sent" width="260"></td>
 </tr>
 <tr>
-<td><img src=".github/readme/08-mobile-app/04-today-dark.jpg" alt="Today screen in dark mode, the same layout inverted to ink with the coral accent" width="260"></td>
-<td><img src=".github/readme/08-mobile-app/05-readings-dark.jpg" alt="Readings screen in dark mode" width="260"></td>
-<td><img src=".github/readme/08-mobile-app/06-medicines-dark.jpg" alt="Medicine screen in dark mode" width="260"></td>
+<td><img src=".github/readme/08-mobile-app/04-check-in-light.jpg" alt="Check-in screen in light mode: how do you feel compared with last week, three symptom switches and an optional note" width="260"></td>
+<td><img src=".github/readme/08-mobile-app/05-care-light.jpg" alt="Care screen in light mode: open flagged results with their progress from care team alerted to closed, and referrals" width="260"></td>
+<td><img src=".github/readme/08-mobile-app/06-today-dark.jpg" alt="Today screen in dark mode, the same layout on ink with the coral accent" width="260"></td>
 </tr>
 </table>
 
-Tests: 27 Jest tests over the red-flag rules, medicines-due logic, the outbox queue and the conflict rules, plus a TypeScript check, run by `make test-mobile` and in CI without a device. A Maestro flow records a reading in airplane mode, checks it is waiting to send with no emergency banner, then syncs it. The screenshots come from the web export of the same code rendered at phone size with the gateway mocked.
+Tests: 43 Jest tests over the red-flag rules, medicines-due logic, the outbox queue and the conflict rules, plus a TypeScript check, run by `make test-mobile` and in CI without a device. A Maestro flow records a reading in airplane mode, checks it is waiting to send with no emergency banner, then syncs it. The screenshots come from the web export of the same code rendered at phone size with the gateway mocked.
 
 Principles applied: the device is a data store, so it holds the minimum, encrypts it and wipes it; a write is local first and idempotent on retry; every synced table states its conflict rule in code, not in a wiki.
 
@@ -803,6 +803,8 @@ flowchart LR
 
 `make bio-service-test` runs the API and triage tests with no key and no network.
 
+<img src=".github/readme/17b-biosignals-service/01-service-tests.jpg" alt="Terminal: all 14 biosignals service tests pass, including EC-BIO-007 (a non-finite recording refused before processing), EC-BIO-008 (an unusable recording never triaged on numbers) and EC-BIO-009 (the model cannot change the priority)" width="820">
+
 </details>
 
 <details>
@@ -821,6 +823,8 @@ Epic's AI assistants call outside apps over MCP. The Connector is that outside a
 - **Partial answers say so.** If readings, care coordination or Epic is down, the answer is marked incomplete instead of silently missing a section (EC-CON-004).
 - **No identifiers in answers.** Every answer is checked in tests for the patient's ids.
 
+<img src=".github/readme/18-epic-connector/01-connector-tests.jpg" alt="Terminal: the Connector tests pass, including EC-CON-001 to EC-CON-004; the MCP run shows 13 tests, 0 failed" width="820">
+
 </details>
 
 <details>
@@ -832,6 +836,8 @@ Epic's AI assistants call outside apps over MCP. The Connector is that outside a
 - An expired or revoked licence does not verify (EC-VID-002).
 - Each presentation backs one approval, so a captured request id cannot be replayed (EC-VID-003).
 - The ledger stores the SHA-256 of the credential id, never a name or licence number.
+
+<img src=".github/readme/19-verified-credentials/01-ledger-gateway-tests.jpg" alt="Terminal: all 20 ledger-gateway tests pass, including EC-VID-001 and EC-VID-002 for licence checks and EC-LED-009 and EC-LED-010 for erasure and salted hashes" width="820">
 
 </details>
 
@@ -865,6 +871,8 @@ sequenceDiagram
 - **`ledger-gateway` is internal.** It has no route on the public gateway, because its calls change consent and erase links.
 - **Not run yet.** No Fabric peer, CA or orderer has been started. `ledger-gateway` uses an in-memory ledger with the same rules, tested case by case against the chaincode's edge cases. The Fabric Gateway client is the second implementation, added with the network.
 
+<img src=".github/readme/22-care-network-ledger/01-chaincode-tests.jpg" alt="Terminal: make chain runs the consent, provenance and referral contract tests, 17 passed in 3 files" width="820">
+
 </details>
 
 ## Future work
@@ -872,7 +880,6 @@ sequenceDiagram
 Designed in this repository's plans and not yet built, or built and tested but not yet deployed:
 
 - **Biosignals on AKS and into the worklist**: the `biosignals` service runs in Docker Compose; its chart exists but is not in the Argo CD list yet, and a triaged recording does not yet raise a worklist case. MQTT device ingest is not built.
-- **Live Epic sandbox launch**: the SMART on FHIR launch, FHIR reads and CDS Hooks pass every test against recorded sandbox responses. The first live launch against fhir.epic.com did not get past Epic's sign-in page on 12 December 2026, so no live read is shown yet.
 - **CareLoop Connector with a real Epic context**: the Connector is tested with a mock MCP client and the `X-Epic-Patient-Id` header. Epic's Agent Factory contract (how the patient context and token arrive) is confirmed only from the public documentation, so the header mapping may change once Epic grants test access.
 - **Entra Verified ID, live**: `ledger-gateway` checks clinician licences through an interface that runs against a fake today. The live implementation needs the issuer authority, the credential type, an app registration and a public callback, which are Fiona's steps.
 - **Fabric network and Caliper**: the consent, referral and provenance chaincode and `ledger-gateway` are built and tested without a network. Peers, Fabric CAs, the Raft orderer, endorsement failure tests and Caliper benchmarks are not run yet, and `ledger-gateway` uses an in-memory ledger.
