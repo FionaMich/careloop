@@ -4,7 +4,7 @@ SHELL := /bin/bash
 DOTNET ?= $(shell command -v dotnet 2>/dev/null || echo $(HOME)/.dotnet/dotnet)
 COMPOSE := docker compose
 
-.PHONY: help lab-test lab-data imaging-test imaging-models-push imaging-key load-imaging load-imaging-aks interview ollama-pull power-schema power-sync power-export power-pcf new-service test-template up down seed seed-cohort test test-edge test-e2e test-contract eval chaos load load-aks assistant-key cluster-up screenshots chain chain-bench deploy destroy test-all build mobile test-mobile
+.PHONY: help lab-test lab-data bio-test bio-data bio-train imaging-test imaging-models-push imaging-key load-imaging load-imaging-aks interview ollama-pull power-schema power-sync power-export power-pcf new-service test-template up down seed seed-cohort test test-edge test-e2e test-contract eval chaos load load-aks assistant-key cluster-up screenshots chain chain-bench deploy destroy test-all build mobile test-mobile
 
 help: ## List commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -160,10 +160,19 @@ power-export: ## Export the CareLoopStaff solution from Dataverse and unpack it 
 power-pcf: ## Build, test and push the worklist code component to the current pac environment
 	cd power-platform/pcf/worklist && npm test && npm run build && pac pcf push --publisher-prefix cl
 
-test-all: build test-template test test-edge test-mobile lab-test imaging-test test-e2e test-contract test-mcp eval chaos ## Everything, as CI runs it
+test-all: build test-template test test-edge test-mobile lab-test bio-test imaging-test test-e2e test-contract test-mcp eval chaos ## Everything, as CI runs it
 
 lab-test: ## Imaging Lab unit and edge-case tests (labs/imaging, uv, CPU only, no dataset needed)
 	cd labs/imaging && (test -d .venv || uv sync --extra dev --extra notebook) && .venv/bin/python -m pytest
+
+bio-test: ## Biosignals Lab unit and edge-case tests (labs/biosignals, uv, CPU only, synthetic signals, no dataset needed)
+	cd labs/biosignals && (test -d .venv || uv sync --extra dev) && .venv/bin/python -m pytest
+
+bio-data: ## Download MIT-BIH, BIDMC and UCI HAR (licences in labs/biosignals/data/LICENCES.md)
+	cd labs/biosignals && .venv/bin/biosignals-lab download
+
+bio-train: bio-data ## Train and evaluate the beat autoencoder, PPG heart rate and activity model; results in labs/biosignals/results
+	cd labs/biosignals && .venv/bin/biosignals-lab train-beats && .venv/bin/biosignals-lab eval-hr && .venv/bin/biosignals-lab train-activity
 
 lab-data: ## Download the public chest X-ray sets (licences in labs/imaging/data/LICENCES.md) and build the manifest
 	cd labs/imaging && .venv/bin/imaging-lab download && .venv/bin/imaging-lab manifest

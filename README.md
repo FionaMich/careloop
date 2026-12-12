@@ -11,11 +11,11 @@ Chronic care between visits, for a fictional US health system connected to Epic.
 | Problem | Between visits, home readings go unread, medicines get missed and referrals fall through the cracks. The care team finds out at the next appointment, or in the emergency department. |
 | What CareLoop does | Patients record readings and medicines in an offline-first app. Clinician-set thresholds turn readings into alerts. Alerts become cases on a risk-sorted worklist with the reason behind every flag. Clinicians see it inside Epic (SMART on FHIR, CDS Hooks) and in a Power Apps worklist. An assistant answers patients from their own care plan, with citations, and hands over to a person when unsure. |
 | Shape | Eight C# microservices on .NET 10, each with its own PostgreSQL database, talking through versioned events with a transactional outbox and idempotent consumers; a YARP gateway in front; Python lab services for imaging and biosignals; React Native app; Power Apps for staff. |
-| Runs on | Docker Compose on a laptop (`make up`); Azure Kubernetes Service in East US 2 through GitHub Actions, Terraform with OIDC and Argo CD. |
+| Runs on | Docker Compose on a laptop (`make up`); Azure Kubernetes Service in Central US through GitHub Actions, Terraform with OIDC and Argo CD. |
 | AI | Claude through Anthropic's API with US-only processing, behind a safety gate; one retrieval pipeline (hybrid search, knowledge graph, corrective retrieval, claim-by-claim verification); every model call has a call card; every AI action is logged. |
 | Proof | `make test-all` runs unit, integration, edge-case, end-to-end, contract, evaluation, chaos and load tests. Every edge case has an ID and a test with that ID; `make test-edge` prints the table. |
 
-Status: day 1 of a three-day MVP build (9 December 2026). The sections below describe the whole design; "How this was built" says what exists today.
+Status: closed on 12 December 2026 with CareLoop v1 (the core product and the Epic integration), v2 (the Imaging Lab) and the v3 Biosignals Lab built. The sections below describe the whole design; "How this was built" says what exists, and "Future work" lists what was designed but not built.
 
 ## Platforms and accounts, and what CareLoop builds on each
 
@@ -415,6 +415,41 @@ Resources: Epic's OAuth 2.0 tutorial (fhir.epic.com/Documentation?docId=oauth2),
 </details>
 
 <details>
+<summary><strong>05. CDS Hooks care-gap cards and SNOMED CT through Hermes</strong>: rules decide every card, the EHR's signed request is checked first</summary>
+
+Epic calls `POST /cds-services/careloop-care-gaps` on the `patient-view` hook. The service checks the EHR's signed JWT (issuer allow-list, the issuer's JWKS, audience, expiry and a one-use `jti`), reads the prefetched Conditions and Observations, and fetches anything missing from the allow-listed FHIR server only, otherwise it answers 412. Three rules decide every card, with no model involved: hypertension needs a blood pressure in the last 90 days, diabetes an HbA1c in 180 days, heart failure a weight in 30 days. Each card carries a summary, the date the measurement was last seen, its source and a SMART link that opens the CareLoop app in the chart.
+
+Whether a problem-list code counts as, say, hypertension is a SNOMED CT question ("is this concept a kind of 38341003?"), answered by a Hermes terminology server with a 24-hour cache. Only codes go to Hermes, never a patient. When Hermes is down the rules fall back to ICD-10 prefixes and the fallback is logged. A deceased patient gets no cards, and prefetched resources about any other patient are ignored.
+
+Principles applied: rules, not a model, for anything a clinician acts on; verify the caller before reading the body; read the minimum and only from an allow-listed server; a dependency failure degrades visibly, never silently (EC-CDS cases).
+
+</details>
+
+<details>
+<summary><strong>06. Epic FHIR MCP server</strong>: four read-only tools for CareLoop's own agents, patient from the session, never from the model</summary>
+
+`epic-integration` serves `/mcp` with the official MCP C# SDK (Streamable HTTP, stateless). Four tools, all marked read-only, idempotent and closed-world: `epic_conditions`, `epic_medications`, `epic_vital_signs` and `epic_allergies`. None takes an argument. The patient comes from the `X-CareLoop-Patient-Id` header the calling service sets from the verified session, so a model cannot ask for someone else's chart by writing a different ID into a tool call; without the header the server answers 401. Answers are codes, values and dates with `linked`, `syncedAt` and `stale` flags, served from the stored Epic summary and refreshed with the patient's SMART token when it is older than the staleness window.
+
+`make test-mcp` drives the server with the official MCP client: the tool list and annotations, the refusal without a patient, an unlinked patient, a stale summary and no names in any response. `make mcp-inspector` opens MCP Inspector against it.
+
+Principles applied: identity from the session, never from a model's arguments; read-only by default, with a write needing an ADR and a person; tool descriptions short and exact; responses carry identifiers and codes, not personal details (EC-MCP cases).
+
+</details>
+
+<details>
+<summary><strong>07. openEHR store in EHRbase</strong>: the blood pressure review saved as an openEHR composition and read back with AQL</summary>
+
+EHRbase 2.40 runs beside the services with its own PostgreSQL database. On start-up `care-record` uploads the openEHR Blood Pressure template (from medblocks/openFHIR, Apache-2.0) and keeps retrying until EHRbase answers. The clinician's review form in the SMART app posts systolic, diastolic and the measurement time to `care-record`. The domain checks the numbers (systolic 50 to 300, diastolic 20 to 200 and below systolic, no time in the future), refuses a deceased patient, finds or creates the patient's EHR (the subject is the CareLoop patient id in a `careloop` namespace, never a name) and commits a FLAT composition. Reading back is one parameterised AQL query over the archetype paths, newest first. When EHRbase is down nothing is saved and the clinician sees "The clinical record store is not available. Nothing was saved; try again shortly."; posts are never retried automatically, so a slow commit cannot be stored twice.
+
+Medblocks UI was checked first: its last release was May 2023 and it ships Lit web components rather than React, so the one form was built by hand in the app's own design language. openFHIR mapping is deferred: it is alpha, and the one mapping CareLoop needs already exists in code (ADR 0014).
+
+![The chronic-care review form in the SMART app: systolic and diastolic fields, the measurement time, and the list of reviews read back from EHRbase](.github/readme/08-web-app/07-chronic-care-review.jpg)
+
+Principles applied: a standard clinical model (archetypes and templates) for data that must outlive the app; validate at the boundary; parameterised queries only; never retry an unsafe write (EC-OEHR cases).
+
+</details>
+
+<details>
 <summary><strong>08b. SMART on FHIR web app and design tokens</strong>: the clinician view Epic launches, ink and coral, light and dark</summary>
 
 `apps/design-tokens` is the single source of CareLoop's look: a palette of deep indigo-navy, warm coral, paper white and charcoal, with a dark theme that inverts to ink. The tokens live in one JSON file; a 50-line build writes CSS custom properties, a TypeScript module and a React Native module, and a test computes WCAG contrast for 16 colour pairs in each theme and fails the build under 4.5:1. The bright coral had to darken in light mode to pass with white text; it survives in dark mode.
@@ -683,9 +718,50 @@ The gate the service runs is the quality rules followed by PatchCore, and either
 
 </details>
 
+<details>
+<summary><strong>17. Biosignals Lab</strong>: a quality gate before any number, heart rate and HRV, an abnormal-beat autoencoder tested on people it never saw, activity from a phone's accelerometer</summary>
+
+The lab lives in `labs/biosignals` (Python 3.12, uv, NeuroKit2, CPU-only PyTorch for training, ONNX Runtime for scoring). It uses three public, de-identified research datasets: the MIT-BIH Arrhythmia Database and the BIDMC PPG and Respiration Dataset (both ODC-By 1.0, PhysioNet) and the UCI Human Activity Recognition dataset (CC BY 4.0). Results are research use and clinician-only. `make bio-test` runs the 31 tests on synthetic signals with no download; `make bio-data` and `make bio-train` reproduce every number below.
+
+**The gate comes first.** A recording that is too short, flat (lead off), missing samples, clipped, noisy, sampled under 100 Hz, or that gives a heart rate outside 25 to 250 bpm is refused with its reasons, and nothing is scored (EC-BIO-001 to EC-BIO-006). NeuroKit2's built-in quality score rated heavy muscle noise "Excellent", so the gate uses two measures a clinician can follow: the kurtosis of the baseline-free signal (a clean ECG is spiky, noise is not) and the share of samples stuck at the amplifier's limits. On real Holter recordings it accepted 1,319 of 1,320 thirty-second windows.
+
+**The beat detector, measured on new people.** An autoencoder learns to copy normal heartbeats only; an unusual beat comes back wrong, and how wrong is the score. Training and testing follow the inter-patient split used in the literature (de Chazal: 22 people to train, 22 different people to test, paced records left out), because testing on beats from people the model has already seen gives scores near 0.99 that mean nothing. The threshold is set at 95 percent specificity on held-out normal beats from the training people.
+
+| Measure, 49,692 beats from 22 unseen people | Value (95% CI, bootstrap by person) |
+| --- | --- |
+| AUROC | 0.849 (0.740 to 0.944) |
+| Sensitivity at the threshold | 0.611 (0.382 to 0.846) |
+| Specificity at the threshold | 0.884 (0.802 to 0.949) |
+| Ventricular beats caught | 0.883 |
+| Supraventricular beats caught | 0.254 |
+| AUROC, women / men | 0.707 / 0.918 |
+| AUROC, under 45 / 45 to 64 / 65 and over | 0.999 / 0.903 / 0.800 |
+
+![Left: histogram of reconstruction error on a log scale for 49,692 beats from 22 unseen people, normal beats in grey peaking near 0.003 and abnormal beats in coral peaking near 0.03, with the threshold at 0.015 between them; right: the training curve, validation error lowest at the third epoch, which is the model kept](.github/readme/17-biosignals-lab/01-beat-scores.jpg)
+
+**What changed the result.** The first version scaled every beat to the same height, as many tutorials do, and scored 0.73 with 1.7 percent of ventricular beats caught: the scaling erased the very thing that makes a ventricular beat abnormal, its size. Dividing each beat by its own recording's typical beat height keeps that difference (0.85), and adding two timing features, how early the beat came and how long the pause after it was, helps the premature beats (0.87 on the comparison set). The detector is still weak on supraventricular beats, which look normal and differ mainly in timing, and that is most of the gap between women and men in this small test set. It does not meet a promotion bar and is reported as it is.
+
+**Heart rate from a finger sensor.** On BIDMC (53 intensive care recordings, 30-second windows against the bedside monitor) the PPG heart rate answers 94.6 percent of windows and misses by an RMSE of 1.82 bpm, MAE 0.89 bpm, MSE 3.30 bpm squared. RMSE is the headline because it is in beats per minute and punishes the occasional big miss a clinician would notice; MAE says the typical miss is under one beat. The error is higher for people 65 and over (RMSE 2.29) than under 45 (0.81).
+
+**Activity.** A logistic regression on the 561 UCI HAR features, split by person, recognises six activities with accuracy 0.951 and macro F1 0.951. Sitting and standing are the main confusion (recall 0.87 for sitting), as expected from a waist sensor that barely moves in either.
+
+**Principles applied.** Refuse before you measure: a gate that says "this signal cannot be read" is safer than a number from noise. Split by person, never by beat or window, or the score measures memory. Train on normal only and set the threshold on normal data, so the detector needs no abnormal examples to recalibrate. Report confidence intervals by person and results by sex and age band, and say when a subgroup falls short. Every result names the model file and its SHA-256. Public datasets only; no model or vendor call.
+
+</details>
+
+## Future work
+
+Designed in this repository's plans but not built before the project closed on 12 December 2026:
+
+- **Biosignals service and triage agent**: the lab's ONNX scorer behind a Python service fed by MQTT device data, and a LangGraph triage agent that sorts device alerts for the care-team worklist with a clinician approval step.
+- **CareLoop Connector**: a second MCP server exposing care gaps, latest readings, open referrals and between-visit summaries to Epic's AI assistants, read-only first.
+- **Entra Verified ID**: clinician licences as verifiable credentials, checked before a clinician can approve a result. The tenant is onboarded and the issuer's Key Vault is defined in Terraform; the issuer authority and its did:web domain are not yet live.
+- **Operations hardening**: SLOs with burn-rate alerts, golden-signal dashboards, synthetic monitoring, chaos tests and runbooks.
+- **Care network ledger (v4)**: a Hyperledger Fabric network across a hospital, a specialist clinic, an imaging centre and a pharmacy, with consent, referral and AI provenance chaincode.
+
 ## Branches and releases
 
-`main` is protected by a repository ruleset: nobody can force-push to it or delete it. Work arrives through pull requests that must pass CI (guards, build and test, patient app tests, imaging lab tests, imaging service tests) before merging; this is a working rule rather than a ruleset, because the deploy job commits image tags straight to `main` with the workflow token, and on a personal-account repository a ruleset cannot exempt that token. A deploy key with ruleset bypass would make the rule enforceable. One branch and one pull request per ticket, named `<issue>-<slug>`, with test results and screenshots in the description. Each phase ends with a tag and a `demo-YYYY-MM-DD` release carrying the demo video.
+`main` is protected by a repository ruleset: nobody can force-push to it or delete it. Work arrives through pull requests that must pass CI (guards, build and test, patient app tests, imaging lab tests, imaging service tests, biosignals lab tests) before merging; this is a working rule rather than a ruleset, because the deploy job commits image tags straight to `main` with the workflow token, and on a personal-account repository a ruleset cannot exempt that token. A deploy key with ruleset bypass would make the rule enforceable. One branch and one pull request per ticket, named `<issue>-<slug>`, with test results and screenshots in the description. Each phase ends with a tag and a `demo-YYYY-MM-DD` release carrying the demo video.
 
 ### Demo video: CareLoop v1 (11 December 2026)
 

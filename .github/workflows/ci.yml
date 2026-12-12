@@ -58,6 +58,23 @@ jobs:
       - run: uv run ruff check .
       - run: uv run pytest
 
+  biosignals-lab:
+    name: biosignals lab tests
+    runs-on: ubuntu-latest
+    needs: guards
+    defaults:
+      run:
+        working-directory: labs/biosignals
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: labs/biosignals/uv.lock
+      - run: uv sync --extra dev
+      - run: uv run ruff check .
+      - run: uv run pytest
+
   imaging-service:
     name: imaging service tests
     runs-on: ubuntu-latest
