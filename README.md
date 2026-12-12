@@ -596,7 +596,7 @@ The gate the service runs is the quality rules followed by PatchCore, and either
 
 ## Branches and releases
 
-`main` is protected: pull requests only, required checks, one approving review. One branch and one pull request per ticket, named `<issue>-<slug>`, with test results and screenshots in the description. Each phase ends with a tag and a `demo-YYYY-MM-DD` release carrying the demo video.
+`main` is protected by a repository ruleset: nobody can force-push to it or delete it. Work arrives through pull requests that must pass CI (guards, build and test, patient app tests, imaging lab tests, imaging service tests) before merging; this is a working rule rather than a ruleset, because the deploy job commits image tags straight to `main` with the workflow token, and on a personal-account repository a ruleset cannot exempt that token. A deploy key with ruleset bypass would make the rule enforceable. One branch and one pull request per ticket, named `<issue>-<slug>`, with test results and screenshots in the description. Each phase ends with a tag and a `demo-YYYY-MM-DD` release carrying the demo video.
 
 ### Demo video: CareLoop v1 (11 December 2026)
 
