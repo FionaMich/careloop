@@ -9,7 +9,7 @@ export function DoseProgress({ days, progress }: { days: MedicineDay[]; progress
   const slots = days.flatMap((d) => d.slots).sort((a, b) => a.time.localeCompare(b.time));
   if (slots.length === 0) return null;
   const colour: Record<SlotState, string> = { taken: c.inRange, missed: c.medium, due: c.accent, later: c.line };
-  const headline = progress.reached === 0 ? 'Nothing due yet today' : `${progress.taken} of ${progress.reached} doses taken so far`;
+  const headline = progress.reached === 0 ? 'Nothing due yet today' : `${progress.taken} of ${progress.reached} ${progress.reached === 1 ? 'dose' : 'doses'} taken so far`;
   return (
     <Card tone="plain" style={{ gap: t.space2 }}>
       <Row>

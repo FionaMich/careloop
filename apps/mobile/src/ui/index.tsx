@@ -25,7 +25,9 @@ export function Screen({
       >
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: t.space3, marginBottom: t.space1 }}>
           <View style={{ flex: 1, gap: t.space1 }}>
-            {eyebrow ? <Text style={{ fontSize: t.typeSmSize, lineHeight: t.typeSmLine, color: c.textMuted, fontWeight: '500' }}>{eyebrow}</Text> : null}
+            <Text style={{ fontSize: t.typeSmSize, lineHeight: t.typeSmLine, color: c.textMuted, fontWeight: '500' }}>
+              {eyebrow ? `${eyebrow}  ·  ` : ''}<Text style={{ color: c.accent, fontWeight: '700' }}>Synthetic data</Text>
+            </Text>
             <Text accessibilityRole="header" style={{ ...DISPLAY, fontWeight: '800', color: c.primary, letterSpacing: -0.6 }}>{title}</Text>
             {subtitle ? <Text style={{ fontSize: t.typeMdSize, lineHeight: t.typeMdLine, color: c.textMuted, marginTop: t.space1 }}>{subtitle}</Text> : null}
           </View>
@@ -280,8 +282,9 @@ export function Sheet({ visible, onClose, title, children }: PropsWithChildren<{
 const WEEKDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 export const fmtLongDate = (d = new Date()) => `${WEEKDAY[d.getDay()]} ${d.getDate()} ${MONTH[d.getMonth()]}`;
-export const fmtTime = (iso: string | Date) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-export const fmtDate = (iso: string) => new Date(iso).toLocaleDateString([], { day: 'numeric', month: 'short' });
+export const fmtTime = (iso: string | Date) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+// Same day-month order as the header date, so a screen never mixes "Friday 11 December" with "Dec 10".
+export const fmtDate = (iso: string) => { const d = new Date(iso); return `${d.getDate()} ${MONTH[d.getMonth()].slice(0, 3)}`; };
 export const fmtClock = (hhmmss: string) => hhmmss.slice(0, 5);
 export const fmtIn = (at: Date, now = new Date()) => {
   const mins = Math.round((at.getTime() - now.getTime()) / 60000);
