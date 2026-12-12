@@ -1,0 +1,8 @@
+[
+  { "name": "referral-HospitalMSP-SpecialistClinicMSP", "policy": "OR('HospitalMSP.member','SpecialistClinicMSP.member')", "requiredPeerCount": 0, "maxPeerCount": 1, "blockToLive": 0, "memberOnlyRead": true, "memberOnlyWrite": true },
+  { "name": "referral-HospitalMSP-ImagingCentreMSP", "policy": "OR('HospitalMSP.member','ImagingCentreMSP.member')", "requiredPeerCount": 0, "maxPeerCount": 1, "blockToLive": 0, "memberOnlyRead": true, "memberOnlyWrite": true },
+  { "name": "referral-HospitalMSP-PharmacyMSP", "policy": "OR('HospitalMSP.member','PharmacyMSP.member')", "requiredPeerCount": 0, "maxPeerCount": 1, "blockToLive": 0, "memberOnlyRead": true, "memberOnlyWrite": true },
+  { "name": "referral-ImagingCentreMSP-SpecialistClinicMSP", "policy": "OR('ImagingCentreMSP.member','SpecialistClinicMSP.member')", "requiredPeerCount": 0, "maxPeerCount": 1, "blockToLive": 0, "memberOnlyRead": true, "memberOnlyWrite": true },
+  { "name": "referral-PharmacyMSP-SpecialistClinicMSP", "policy": "OR('PharmacyMSP.member','SpecialistClinicMSP.member')", "requiredPeerCount": 0, "maxPeerCount": 1, "blockToLive": 0, "memberOnlyRead": true, "memberOnlyWrite": true },
+  { "name": "referral-ImagingCentreMSP-PharmacyMSP", "policy": "OR('ImagingCentreMSP.member','PharmacyMSP.member')", "requiredPeerCount": 0, "maxPeerCount": 1, "blockToLive": 0, "memberOnlyRead": true, "memberOnlyWrite": true }
+]
