@@ -24,3 +24,7 @@ output "collector_identity_client_id" {
 
 output "imaging_studies_container_url" { value = try(module.imaging[0].studies_container_url, null) }
 output "imaging_mlflow_tracking_uri" { value = try(module.imaging[0].mlflow_tracking_uri, null) }
+output "keda_identity_client_id" {
+  description = "Put this in a worker chart's TriggerAuthentication identityId so KEDA reads queue depth with its own identity."
+  value       = azurerm_user_assigned_identity.keda.client_id
+}
