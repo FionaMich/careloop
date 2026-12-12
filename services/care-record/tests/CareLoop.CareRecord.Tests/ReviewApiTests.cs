@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace CareLoop.CareRecord.Tests;
 
@@ -66,7 +67,8 @@ public sealed class ReviewApiTests(IntegrationFixture fixture)
         Assert.Equal(HttpStatusCode.ServiceUnavailable, post.StatusCode);
         Assert.Contains("Nothing was saved", await post.Content.ReadAsStringAsync(Ct));
         Assert.Equal(HttpStatusCode.ServiceUnavailable, get.StatusCode);
-        Assert.DoesNotContain(fixture.ExportedLogs, line => line.Contains("138", StringComparison.Ordinal));
+        // The systolic value as a number on its own: inside a GUID, a decimal or a duration it is a coincidence, not a leak.
+        Assert.DoesNotContain(fixture.ExportedLogs, line => Regex.IsMatch(line, "(?<![0-9A-Fa-f.])138(?![0-9A-Fa-f.]|ms)"));
     }
 
     [Fact]
