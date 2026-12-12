@@ -775,6 +775,12 @@ Release [`demo-2026-12-11`](https://github.com/FionaMich/careloop/releases/tag/d
 
 Release [`demo-2026-12-11-imaging`](https://github.com/FionaMich/careloop/releases/tag/demo-2026-12-11-imaging). Three minutes, narrated. Every number comes from `labs/imaging/results/`, and the sensitivity of 0.87 is shown as a miss against its 0.90 target rather than rounded up. The service scene is a real upload to the imaging service on AKS: the synthetic film passes the quality rules, the gate scores it 47.95 against a threshold of 33.63, the classifier never runs, and the result still names each model and the hash of its weights.
 
+### Demo video: CareLoop v3 Biosignals Lab (12 December 2026)
+
+[![Two-minute Biosignals Lab demo: the quality gate, two ECG strips from people the model never saw with all five ventricular beats flagged and ten of eleven supraventricular beats missed, and the measured results](.github/readme/17-biosignals-lab/02-demo-video.jpg)](https://github.com/FionaMich/careloop/releases/download/demo-2026-12-12-biosignals/careloop-v3-biosignals-demo-2026-12-12.mp4)
+
+Release [`demo-2026-12-12-biosignals`](https://github.com/FionaMich/careloop/releases/tag/demo-2026-12-12-biosignals). Two minutes, narrated. Every number comes from `labs/biosignals/results/`. The ECG strips are two people the model never saw, scored by the committed model: the strip where it misses supraventricular beats is shown as well as the one it gets right.
+
 ### Demo video: the patient app (11 December 2026)
 
 [![Ninety-second patient app demo: Ruth marks a dose, a missed warfarin dose goes to her care team, label-based missed-dose help for furosemide with its source, a reading synced, a check-in sent, the case tracker and sign-out](.github/readme/08-mobile-app/07-demo-video.jpg)](https://github.com/FionaMich/careloop/releases/download/demo-2026-12-11-app/careloop-app-demo-2026-12-11.mp4)
