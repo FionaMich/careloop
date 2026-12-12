@@ -9,10 +9,21 @@ from biosignals_lab.scoring import BeatScorer
 FS = 250
 
 
-def test_beats_are_resampled_to_360_hz_windows_and_normalised(clean_ecg):
+def test_beats_are_resampled_to_360_hz_and_keep_their_relative_size(clean_ecg):
     b, idx = beats.segment(clean_ecg, FS, ecg.rpeaks(clean_ecg, FS))
-    assert b.shape[1] == beats.LENGTH and len(b) == len(idx) > 20
-    assert np.allclose(b.mean(axis=1), 0, atol=1e-4) and np.allclose(b.std(axis=1), 1, atol=1e-3)
+    assert b.shape[1] == beats.FEATURES and len(b) == len(idx) > 20
+    waves = b[:, : beats.LENGTH]
+    assert np.median(np.ptp(waves, axis=1)) == pytest.approx(1.0, abs=1e-3)
+    bigger, _ = beats.segment(clean_ecg * 5, FS, ecg.rpeaks(clean_ecg, FS))
+    assert np.allclose(bigger, b, atol=1e-4)  # a louder device gives the same features
+
+
+def test_a_premature_beat_shows_in_the_timing_features():
+    peaks = np.arange(10) * 360 + 200
+    peaks[6] -= 120  # one beat a third early
+    before, after = beats.rhythm(peaks)
+    assert before[6] == pytest.approx(2 / 3, abs=0.01) and after[6] == pytest.approx(4 / 3, abs=0.01)
+    assert np.allclose(np.delete(before, [6, 7]), 1.0)
 
 
 def test_beats_too_close_to_the_ends_are_dropped():
@@ -51,7 +62,7 @@ def test_pipeline_flags_a_recording_with_ectopic_beats(clean_ecg, onnx_model):
 
 
 def test_empty_beat_set_scores_nothing(onnx_model):
-    s = BeatScorer(onnx_model).score(np.empty((0, beats.LENGTH), dtype=np.float32))
+    s = BeatScorer(onnx_model).score(np.empty((0, beats.FEATURES), dtype=np.float32))
     assert s.abnormal_fraction == 0.0 and len(s.scores) == 0
 
 

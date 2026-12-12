@@ -9,19 +9,19 @@ from pathlib import Path
 
 import numpy as np
 
-from .beats import LENGTH
+from .beats import FEATURES
 
 
-def build(latent: int = 16):
+def build(latent: int = 8):
     from torch import nn
 
     return nn.Sequential(
-        nn.Linear(LENGTH, 128), nn.ReLU(),
+        nn.Linear(FEATURES, 128), nn.ReLU(),
         nn.Linear(128, 64), nn.ReLU(),
         nn.Linear(64, latent), nn.ReLU(),
         nn.Linear(latent, 64), nn.ReLU(),
         nn.Linear(64, 128), nn.ReLU(),
-        nn.Linear(128, LENGTH),
+        nn.Linear(128, FEATURES),
     )  # fmt: skip
 
 
@@ -32,7 +32,7 @@ class History:
     best_epoch: int
 
 
-def train(normal: np.ndarray, *, epochs: int = 60, patience: int = 8, seed: int = 7, latent: int = 16):
+def train(normal: np.ndarray, *, epochs: int = 60, patience: int = 5, seed: int = 7, latent: int = 8):
     """Fit on normal beats with a 10% hold-out for early stopping. Returns (model, History)."""
     import torch
 
@@ -86,6 +86,6 @@ def export_onnx(model, path: Path) -> None:
 
     path.parent.mkdir(parents=True, exist_ok=True)
     torch.onnx.export(
-        model, torch.zeros(1, LENGTH), str(path), input_names=["beats"], output_names=["reconstruction"],
+        model, torch.zeros(1, FEATURES), str(path), input_names=["beats"], output_names=["reconstruction"],
         dynamic_axes={"beats": {0: "n"}, "reconstruction": {0: "n"}}, dynamo=False,  # the TorchScript exporter is enough for a plain MLP and needs no onnxscript at run time
     )  # fmt: skip

@@ -415,6 +415,41 @@ Resources: Epic's OAuth 2.0 tutorial (fhir.epic.com/Documentation?docId=oauth2),
 </details>
 
 <details>
+<summary><strong>05. CDS Hooks care-gap cards and SNOMED CT through Hermes</strong>: rules decide every card, the EHR's signed request is checked first</summary>
+
+Epic calls `POST /cds-services/careloop-care-gaps` on the `patient-view` hook. The service checks the EHR's signed JWT (issuer allow-list, the issuer's JWKS, audience, expiry and a one-use `jti`), reads the prefetched Conditions and Observations, and fetches anything missing from the allow-listed FHIR server only, otherwise it answers 412. Three rules decide every card, with no model involved: hypertension needs a blood pressure in the last 90 days, diabetes an HbA1c in 180 days, heart failure a weight in 30 days. Each card carries a summary, the date the measurement was last seen, its source and a SMART link that opens the CareLoop app in the chart.
+
+Whether a problem-list code counts as, say, hypertension is a SNOMED CT question ("is this concept a kind of 38341003?"), answered by a Hermes terminology server with a 24-hour cache. Only codes go to Hermes, never a patient. When Hermes is down the rules fall back to ICD-10 prefixes and the fallback is logged. A deceased patient gets no cards, and prefetched resources about any other patient are ignored.
+
+Principles applied: rules, not a model, for anything a clinician acts on; verify the caller before reading the body; read the minimum and only from an allow-listed server; a dependency failure degrades visibly, never silently (EC-CDS cases).
+
+</details>
+
+<details>
+<summary><strong>06. Epic FHIR MCP server</strong>: four read-only tools for CareLoop's own agents, patient from the session, never from the model</summary>
+
+`epic-integration` serves `/mcp` with the official MCP C# SDK (Streamable HTTP, stateless). Four tools, all marked read-only, idempotent and closed-world: `epic_conditions`, `epic_medications`, `epic_vital_signs` and `epic_allergies`. None takes an argument. The patient comes from the `X-CareLoop-Patient-Id` header the calling service sets from the verified session, so a model cannot ask for someone else's chart by writing a different ID into a tool call; without the header the server answers 401. Answers are codes, values and dates with `linked`, `syncedAt` and `stale` flags, served from the stored Epic summary and refreshed with the patient's SMART token when it is older than the staleness window.
+
+`make test-mcp` drives the server with the official MCP client: the tool list and annotations, the refusal without a patient, an unlinked patient, a stale summary and no names in any response. `make mcp-inspector` opens MCP Inspector against it.
+
+Principles applied: identity from the session, never from a model's arguments; read-only by default, with a write needing an ADR and a person; tool descriptions short and exact; responses carry identifiers and codes, not personal details (EC-MCP cases).
+
+</details>
+
+<details>
+<summary><strong>07. openEHR store in EHRbase</strong>: the blood pressure review saved as an openEHR composition and read back with AQL</summary>
+
+EHRbase 2.40 runs beside the services with its own PostgreSQL database. On start-up `care-record` uploads the openEHR Blood Pressure template (from medblocks/openFHIR, Apache-2.0) and keeps retrying until EHRbase answers. The clinician's review form in the SMART app posts systolic, diastolic and the measurement time to `care-record`. The domain checks the numbers (systolic 50 to 300, diastolic 20 to 200 and below systolic, no time in the future), refuses a deceased patient, finds or creates the patient's EHR (the subject is the CareLoop patient id in a `careloop` namespace, never a name) and commits a FLAT composition. Reading back is one parameterised AQL query over the archetype paths, newest first. When EHRbase is down nothing is saved and the clinician sees "The clinical record store is not available. Nothing was saved; try again shortly."; posts are never retried automatically, so a slow commit cannot be stored twice.
+
+Medblocks UI was checked first: its last release was May 2023 and it ships Lit web components rather than React, so the one form was built by hand in the app's own design language. openFHIR mapping is deferred: it is alpha, and the one mapping CareLoop needs already exists in code (ADR 0014).
+
+![The chronic-care review form in the SMART app: systolic and diastolic fields, the measurement time, and the list of reviews read back from EHRbase](.github/readme/08-web-app/07-chronic-care-review.jpg)
+
+Principles applied: a standard clinical model (archetypes and templates) for data that must outlive the app; validate at the boundary; parameterised queries only; never retry an unsafe write (EC-OEHR cases).
+
+</details>
+
+<details>
 <summary><strong>08b. SMART on FHIR web app and design tokens</strong>: the clinician view Epic launches, ink and coral, light and dark</summary>
 
 `apps/design-tokens` is the single source of CareLoop's look: a palette of deep indigo-navy, warm coral, paper white and charcoal, with a dark theme that inverts to ink. The tokens live in one JSON file; a 50-line build writes CSS custom properties, a TypeScript module and a React Native module, and a test computes WCAG contrast for 16 colour pairs in each theme and fails the build under 4.5:1. The bright coral had to darken in light mode to pass with white text; it survives in dark mode.
