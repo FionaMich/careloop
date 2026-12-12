@@ -33,11 +33,22 @@ public sealed class FakeEpic : IDisposable
     /// <summary>Default mappings sit at this priority so a test's override (priority 1) wins; WireMock treats a lower value as higher priority.</summary>
     public const int DefaultPriority = 10;
 
-    /// <summary>A patient whose code exchange, refresh and five reads all succeed.</summary>
-    public string NewPatient()
+    /// <summary>
+    /// A patient whose code exchange, refresh and five reads all succeed. Without <paramref name="tokenNamesPatient"/> the
+    /// token response names no patient, as in a provider standalone launch.
+    /// </summary>
+    public string NewPatient(bool tokenNamesPatient = true)
     {
         var id = "eSyn" + Guid.NewGuid().ToString("N")[..16];
-        ExchangeCodeFor(id);
+        if (tokenNamesPatient)
+        {
+            ExchangeCodeFor(id);
+        }
+        else
+        {
+            ExchangeCodeWithoutPatientFor(id);
+        }
+
         RefreshFor(id, AccessToken(id));
         Register($"/fhir/Patient/{id}", Fixture("synthetic-patient.json", id), DefaultPriority);
         Register("/fhir/Condition", Fixture("synthetic-condition-bundle.json", id), DefaultPriority, ("patient", id), ("category", "problem-list-item"));
@@ -50,6 +61,17 @@ public sealed class FakeEpic : IDisposable
     public void ExchangeCodeFor(string id) => Server
         .Given(Request.Create().WithPath("/oauth2/token").UsingPost().WithBody(new WildcardMatcher($"*code={Code(id)}*")))
         .RespondWith(Json(Fixture("synthetic-token-response.json", id, access: AccessToken(id), refresh: RefreshToken(id))));
+
+    private void ExchangeCodeWithoutPatientFor(string id)
+    {
+        var token = System.Text.Json.Nodes.JsonNode.Parse(Fixture("synthetic-token-response.json", id, access: AccessToken(id), refresh: RefreshToken(id)))!.AsObject();
+        token.Remove("patient");
+        Server.Given(Request.Create().WithPath("/oauth2/token").UsingPost().WithBody(new WildcardMatcher($"*code={Code(id)}*")))
+            .RespondWith(Json(token.ToJsonString()));
+    }
+
+    /// <summary>Epic refusing a read the token does not cover.</summary>
+    public void Forbid(string path) => Server.Given(Get(path)).AtPriority(1).RespondWith(Json("{}", 403));
 
     public void RefreshFor(string id, string newAccessToken) => Server
         .Given(Request.Create().WithPath("/oauth2/token").UsingPost().WithBody(new WildcardMatcher($"*refresh_token={RefreshToken(id)}*")))

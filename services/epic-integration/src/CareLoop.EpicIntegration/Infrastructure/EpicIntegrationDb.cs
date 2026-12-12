@@ -34,6 +34,7 @@ public sealed class EpicIntegrationDb(DbContextOptions<EpicIntegrationDb> option
             e.Property(s => s.State).HasMaxLength(64);
             e.Property(s => s.Issuer).HasMaxLength(500);
             e.Property(s => s.RedirectUri).HasMaxLength(500);
+            e.Property(s => s.RequestedEpicPatientId).HasMaxLength(64);
         });
 
         modelBuilder.Entity<EpicSummary>(e =>

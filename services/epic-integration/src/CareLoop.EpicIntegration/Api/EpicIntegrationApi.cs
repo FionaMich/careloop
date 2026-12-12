@@ -1,9 +1,11 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using CareLoop.EpicIntegration.Domain;
 using CareLoop.EpicIntegration.Infrastructure;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Options;
+using Patient = Hl7.Fhir.Model.Patient;
 
 namespace CareLoop.EpicIntegration.Api;
 
@@ -19,7 +21,7 @@ public sealed record SummaryView(Guid PatientId, string EpicPatientId, DateTimeO
         new(s.PatientId, s.EpicPatientId, s.SyncedAt, now - s.SyncedAt > staleAfter || link.LastSyncFailedAt > s.SyncedAt, payload);
 }
 
-public static class EpicIntegrationApi
+public static partial class EpicIntegrationApi
 {
     public static RouteGroupBuilder MapEpicIntegrationApi(this RouteGroupBuilder v1)
     {
@@ -35,7 +37,7 @@ public static class EpicIntegrationApi
     /// the signed-in CareLoop patient and redirects the browser to Epic's authorize endpoint with PKCE S256.
     /// </summary>
     private static async Task<Results<RedirectHttpResult, ValidationProblem>> AuthorizeAsync(
-        Guid? patientId, string? iss, string? launch, EpicIntegrationDb db, SmartClient smart, TokenProtector protector,
+        Guid? patientId, string? iss, string? launch, string? epicPatient, EpicIntegrationDb db, SmartClient smart, TokenProtector protector,
         IOptions<EpicOptions> options, TimeProvider clock, CancellationToken cancellationToken)
     {
         var errors = new Dictionary<string, string[]>();
@@ -49,6 +51,11 @@ public static class EpicIntegrationApi
             errors["iss"] = ["Required: the FHIR base URL of the launching EHR."];
         }
 
+        if (epicPatient is not null && !FhirId().IsMatch(epicPatient))
+        {
+            errors["epicPatient"] = ["A FHIR resource id: letters, digits, '-' and '.', at most 64 characters."];
+        }
+
         if (errors.Count > 0)
         {
             return TypedResults.ValidationProblem(errors);
@@ -57,7 +64,7 @@ public static class EpicIntegrationApi
         var epic = options.Value;
         var configuration = await smart.DiscoverAsync(issuer!, cancellationToken);
         var verifier = Pkce.NewVerifier();
-        var session = SmartSession.Start(patientId!.Value, issuer!, epic.RedirectUri, protector.ProtectVerifier(verifier), clock.GetUtcNow(), epic.SessionLifetime);
+        var session = SmartSession.Start(patientId!.Value, issuer!, epic.RedirectUri, protector.ProtectVerifier(verifier), clock.GetUtcNow(), epic.SessionLifetime, epicPatient);
         db.SmartSessions.Add(session);
         await db.SaveChangesAsync(cancellationToken);
 
@@ -82,7 +89,7 @@ public static class EpicIntegrationApi
 
     /// <summary>Epic redirects here. The code is exchanged with the session's verifier and the link is upserted for the session's patient.</summary>
     private static async Task<Results<Ok<LinkView>, ProblemHttpResult>> CallbackAsync(
-        string? code, string? state, string? error, EpicIntegrationDb db, SmartClient smart, TokenProtector protector, TimeProvider clock, CancellationToken cancellationToken)
+        string? code, string? state, string? error, EpicIntegrationDb db, SmartClient smart, EpicFhirClient fhir, TokenProtector protector, TimeProvider clock, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
         var session = state is null ? null : await db.SmartSessions.FindAsync([state], cancellationToken);
@@ -100,7 +107,26 @@ public static class EpicIntegrationApi
 
         var issuer = new Uri(session.Issuer);
         var configuration = await smart.DiscoverAsync(issuer, cancellationToken);
-        var tokens = await smart.ExchangeCodeAsync(configuration.TokenEndpoint, code, protector.UnprotectVerifier(session.ProtectedVerifier), session.RedirectUri, null, cancellationToken);
+        var tokens = await smart.ExchangeCodeAsync(configuration.TokenEndpoint, code, protector.UnprotectVerifier(session.ProtectedVerifier), session.RedirectUri, session.RequestedEpicPatientId, cancellationToken);
+        if (session.RequestedEpicPatientId is not null)
+        {
+            // The choice came from CareLoop, not from Epic, so Epic must prove this token may open that chart before it is linked.
+            try
+            {
+                await fhir.ReadAsync<Patient>(new Uri(session.Issuer.TrimEnd('/') + "/"), tokens.AccessToken, $"Patient/{tokens.EpicPatientId}", cancellationToken);
+            }
+            catch (Exception e) when (e is EpicReadException or EpicUnauthorizedException)
+            {
+                await db.SaveChangesAsync(cancellationToken);
+                return Problem("Epic did not confirm access", "The signed-in Epic user cannot open that patient's chart. Choose a patient on their list and sign in again.");
+            }
+            catch (EpicUnavailableException)
+            {
+                // The code is spent either way, so the session must not stay usable; the handler still answers 503.
+                await db.SaveChangesAsync(cancellationToken);
+                throw;
+            }
+        }
 
         var protectedTokens = protector.Protect(tokens);
         var link = await db.EpicLinks.FindAsync([session.PatientId], cancellationToken);
@@ -141,6 +167,9 @@ public static class EpicIntegrationApi
         var payload = JsonSerializer.Deserialize<FhirSummary>(summary.Payload, EpicSync.PayloadJson)!;
         return TypedResults.Ok(SummaryView.From(summary, payload, link, options.Value.StaleAfter, clock.GetUtcNow()));
     }
+
+    [GeneratedRegex("^[A-Za-z0-9.-]{1,64}$")]
+    private static partial Regex FhirId();
 
     private static ProblemHttpResult Problem(string title, string detail) =>
         TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest, title: title, detail: detail);

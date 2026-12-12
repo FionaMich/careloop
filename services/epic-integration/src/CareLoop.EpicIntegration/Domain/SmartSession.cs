@@ -20,6 +20,12 @@ public sealed class SmartSession
 
     public string RedirectUri { get; private set; } = "";
 
+    /// <summary>
+    /// The Epic patient a clinician chose before a standalone sign-in, where Epic's token names no patient. Linked only
+    /// after a read of that chart with the new token succeeds; a token that names a patient always wins over it.
+    /// </summary>
+    public string? RequestedEpicPatientId { get; private set; }
+
     /// <summary>The PKCE verifier, data-protected: the token exchange needs it back in clear, so it cannot be a hash.</summary>
     public string ProtectedVerifier { get; private set; } = "";
 
@@ -29,12 +35,13 @@ public sealed class SmartSession
 
     public DateTimeOffset? CompletedAt { get; private set; }
 
-    public static SmartSession Start(Guid patientId, Uri issuer, string redirectUri, string protectedVerifier, DateTimeOffset now, TimeSpan lifetime) => new()
+    public static SmartSession Start(Guid patientId, Uri issuer, string redirectUri, string protectedVerifier, DateTimeOffset now, TimeSpan lifetime, string? requestedEpicPatientId = null) => new()
     {
         State = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_'),
         PatientId = patientId,
         Issuer = issuer.AbsoluteUri,
         RedirectUri = redirectUri,
+        RequestedEpicPatientId = requestedEpicPatientId,
         ProtectedVerifier = protectedVerifier,
         CreatedAt = now,
         ExpiresAt = now + lifetime,

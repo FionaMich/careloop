@@ -157,6 +157,11 @@ namespace CareLoop.EpicIntegration.Infrastructure.Migrations
                         .HasColumnType("character varying(500)")
                         .HasColumnName("redirect_uri");
 
+                    b.Property<string>("RequestedEpicPatientId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("requested_epic_patient_id");
+
                     b.HasKey("State")
                         .HasName("pk_smart_sessions");
 
