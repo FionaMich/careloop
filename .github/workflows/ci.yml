@@ -75,6 +75,41 @@ jobs:
       - run: uv run ruff check .
       - run: uv run pytest
 
+  biosignals-service:
+    name: biosignals service tests
+    runs-on: ubuntu-latest
+    needs: guards
+    defaults:
+      run:
+        working-directory: services/biosignals
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: services/biosignals/uv.lock
+      - run: uv sync --extra dev
+      - run: uv run ruff check .
+      - run: uv run pytest
+
+  chaincode:
+    name: chaincode tests
+    runs-on: ubuntu-latest
+    needs: guards
+    defaults:
+      run:
+        working-directory: ledger/chaincode
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ledger/chaincode/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+
   imaging-service:
     name: imaging service tests
     runs-on: ubuntu-latest

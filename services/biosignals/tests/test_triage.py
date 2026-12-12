@@ -6,8 +6,8 @@ from app.triage import Priority, facts_for, rules_for, verify
 
 
 def assessment(**kw):
-    base = dict(usable=True, reasons=(), heart_rate=72.0, hrv={"sdnn": 41.2, "rmssd": 30.4}, beats=36, abnormal_beats=0,
-                abnormal_fraction=0.0, max_score=0.004, threshold=0.0146)
+    base = {"usable": True, "reasons": (), "heart_rate": 72.0, "hrv": {"sdnn": 41.2, "rmssd": 30.4}, "beats": 36,
+            "abnormal_beats": 0, "abnormal_fraction": 0.0, "max_score": 0.004, "threshold": 0.0146}
     return SimpleNamespace(**(base | kw))
 
 

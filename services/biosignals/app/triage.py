@@ -153,7 +153,7 @@ def _reason(state: State) -> State:
     t0 = time.perf_counter()
     try:
         text, usage = model_call(state["facts"])
-    except Exception as e:  # any provider failure falls back to the rules' wording; the priority is already set
+    except Exception as e:  # noqa: BLE001 - any provider failure falls back to the rules' wording; the priority is already set
         return {"outcome": "unavailable", "usage": {"latency_ms": int((time.perf_counter() - t0) * 1000), "error": type(e).__name__}}
     return {"draft": text, "usage": {**usage, "latency_ms": int((time.perf_counter() - t0) * 1000)}}
 
