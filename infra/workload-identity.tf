@@ -70,3 +70,28 @@ resource "azurerm_role_assignment" "collector_key_vault" {
   role_definition_name = "Key Vault Secrets User"
   principal_id         = azurerm_user_assigned_identity.collector.principal_id
 }
+
+# KEDA's operator reads queue depth to scale workers. It gets its own identity, trusted only by its own service account,
+# with Manage rights (Data Owner) on the work queues alone, so it never holds a service's Key Vault or Blob access.
+resource "azurerm_user_assigned_identity" "keda" {
+  name                = "id-keda-${local.base}"
+  location            = var.location
+  resource_group_name = azurerm_resource_group.this.name
+  tags                = local.tags
+}
+
+resource "azurerm_federated_identity_credential" "keda" {
+  name                = "aks-keda-operator"
+  resource_group_name = azurerm_resource_group.this.name
+  parent_id           = azurerm_user_assigned_identity.keda.id
+  issuer              = module.aks.oidc_issuer_url
+  subject             = "system:serviceaccount:kube-system:keda-operator"
+  audience            = ["api://AzureADTokenExchange"]
+}
+
+resource "azurerm_role_assignment" "keda_queue" {
+  for_each             = module.messaging.queue_ids
+  scope                = each.value
+  role_definition_name = "Azure Service Bus Data Owner"
+  principal_id         = azurerm_user_assigned_identity.keda.principal_id
+}

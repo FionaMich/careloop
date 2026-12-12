@@ -74,3 +74,4 @@ resource "azurerm_servicebus_queue" "this" {
 
 output "id" { value = azurerm_servicebus_namespace.this.id }
 output "fqdn" { value = "${azurerm_servicebus_namespace.this.name}.servicebus.windows.net" }
+output "queue_ids" { value = { for k, q in azurerm_servicebus_queue.this : k => q.id } }
