@@ -1,0 +1,107 @@
+# Shaped like the Fabric test network: one channel, four care organisations, one Raft orderer.
+Organizations:
+  - &OrdererOrg
+    Name: OrdererMSP
+    ID: OrdererMSP
+    MSPDir: crypto/ordererOrganizations/careloop.test/msp
+    Policies:
+      Readers: { Type: Signature, Rule: "OR('OrdererMSP.member')" }
+      Writers: { Type: Signature, Rule: "OR('OrdererMSP.member')" }
+      Admins: { Type: Signature, Rule: "OR('OrdererMSP.admin')" }
+    OrdererEndpoints:
+      - orderer.careloop.test:7050
+  - &Hospital
+    Name: HospitalMSP
+    ID: HospitalMSP
+    MSPDir: crypto/peerOrganizations/hospital.careloop.test/msp
+    Policies:
+      Readers: { Type: Signature, Rule: "OR('HospitalMSP.admin', 'HospitalMSP.peer', 'HospitalMSP.client')" }
+      Writers: { Type: Signature, Rule: "OR('HospitalMSP.admin', 'HospitalMSP.client')" }
+      Admins: { Type: Signature, Rule: "OR('HospitalMSP.admin')" }
+      Endorsement: { Type: Signature, Rule: "OR('HospitalMSP.peer')" }
+    AnchorPeers:
+      - { Host: peer0.hospital.careloop.test, Port: 7051 }
+  - &Clinic
+    Name: SpecialistClinicMSP
+    ID: SpecialistClinicMSP
+    MSPDir: crypto/peerOrganizations/clinic.careloop.test/msp
+    Policies:
+      Readers: { Type: Signature, Rule: "OR('SpecialistClinicMSP.admin', 'SpecialistClinicMSP.peer', 'SpecialistClinicMSP.client')" }
+      Writers: { Type: Signature, Rule: "OR('SpecialistClinicMSP.admin', 'SpecialistClinicMSP.client')" }
+      Admins: { Type: Signature, Rule: "OR('SpecialistClinicMSP.admin')" }
+      Endorsement: { Type: Signature, Rule: "OR('SpecialistClinicMSP.peer')" }
+    AnchorPeers:
+      - { Host: peer0.clinic.careloop.test, Port: 7051 }
+  - &Imaging
+    Name: ImagingCentreMSP
+    ID: ImagingCentreMSP
+    MSPDir: crypto/peerOrganizations/imaging.careloop.test/msp
+    Policies:
+      Readers: { Type: Signature, Rule: "OR('ImagingCentreMSP.admin', 'ImagingCentreMSP.peer', 'ImagingCentreMSP.client')" }
+      Writers: { Type: Signature, Rule: "OR('ImagingCentreMSP.admin', 'ImagingCentreMSP.client')" }
+      Admins: { Type: Signature, Rule: "OR('ImagingCentreMSP.admin')" }
+      Endorsement: { Type: Signature, Rule: "OR('ImagingCentreMSP.peer')" }
+    AnchorPeers:
+      - { Host: peer0.imaging.careloop.test, Port: 7051 }
+  - &Pharmacy
+    Name: PharmacyMSP
+    ID: PharmacyMSP
+    MSPDir: crypto/peerOrganizations/pharmacy.careloop.test/msp
+    Policies:
+      Readers: { Type: Signature, Rule: "OR('PharmacyMSP.admin', 'PharmacyMSP.peer', 'PharmacyMSP.client')" }
+      Writers: { Type: Signature, Rule: "OR('PharmacyMSP.admin', 'PharmacyMSP.client')" }
+      Admins: { Type: Signature, Rule: "OR('PharmacyMSP.admin')" }
+      Endorsement: { Type: Signature, Rule: "OR('PharmacyMSP.peer')" }
+    AnchorPeers:
+      - { Host: peer0.pharmacy.careloop.test, Port: 7051 }
+
+Capabilities:
+  Channel: &ChannelCapabilities { V2_0: true }
+  Orderer: &OrdererCapabilities { V2_0: true }
+  Application: &ApplicationCapabilities { V2_0: true }
+
+Application: &ApplicationDefaults
+  Organizations:
+  Policies:
+    Readers: { Type: ImplicitMeta, Rule: "ANY Readers" }
+    Writers: { Type: ImplicitMeta, Rule: "ANY Writers" }
+    Admins: { Type: ImplicitMeta, Rule: "MAJORITY Admins" }
+    LifecycleEndorsement: { Type: ImplicitMeta, Rule: "MAJORITY Endorsement" }
+    Endorsement: { Type: ImplicitMeta, Rule: "MAJORITY Endorsement" }
+  Capabilities: *ApplicationCapabilities
+
+Orderer: &OrdererDefaults
+  OrdererType: etcdraft
+  EtcdRaft:
+    Consenters:
+      - Host: orderer.careloop.test
+        Port: 7050
+        ClientTLSCert: crypto/ordererOrganizations/careloop.test/orderers/orderer.careloop.test/tls/server.crt
+        ServerTLSCert: crypto/ordererOrganizations/careloop.test/orderers/orderer.careloop.test/tls/server.crt
+  BatchTimeout: 1s
+  BatchSize: { MaxMessageCount: 10, AbsoluteMaxBytes: 99 MB, PreferredMaxBytes: 512 KB }
+  Organizations:
+  Policies:
+    Readers: { Type: ImplicitMeta, Rule: "ANY Readers" }
+    Writers: { Type: ImplicitMeta, Rule: "ANY Writers" }
+    Admins: { Type: ImplicitMeta, Rule: "MAJORITY Admins" }
+    BlockValidation: { Type: ImplicitMeta, Rule: "ANY Writers" }
+
+Channel: &ChannelDefaults
+  Policies:
+    Readers: { Type: ImplicitMeta, Rule: "ANY Readers" }
+    Writers: { Type: ImplicitMeta, Rule: "ANY Writers" }
+    Admins: { Type: ImplicitMeta, Rule: "MAJORITY Admins" }
+  Capabilities: *ChannelCapabilities
+
+Profiles:
+  CareNetwork:
+    <<: *ChannelDefaults
+    Orderer:
+      <<: *OrdererDefaults
+      Organizations: [*OrdererOrg]
+      Capabilities: *OrdererCapabilities
+    Application:
+      <<: *ApplicationDefaults
+      Organizations: [*Hospital, *Clinic, *Imaging, *Pharmacy]
+      Capabilities: *ApplicationCapabilities
