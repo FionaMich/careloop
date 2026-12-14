@@ -30,6 +30,8 @@ config:
   ReverseProxy__Clusters__care-coordination__Destinations__primary__Address: http://care-coordination
   ReverseProxy__Clusters__epic-integration__Destinations__primary__Address: http://epic-integration
   ReverseProxy__Clusters__assistant__Destinations__primary__Address: http://assistant
+  ReverseProxy__Clusters__imaging__Destinations__primary__Address: http://imaging
+  ReverseProxy__Clusters__biosignals__Destinations__primary__Address: http://biosignals
 
 existingSecret: ""
 
