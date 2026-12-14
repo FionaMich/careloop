@@ -57,9 +57,11 @@ spec:
               path: /health/live
               port: http
             periodSeconds: 10
+          # Ready means the gateway itself can serve. /health/ready reports every upstream by name and answers 503 when
+          # any is down; probing it would pull the whole gateway out of service for one missing service (EC-SVC-001).
           readinessProbe:
             httpGet:
-              path: /health/ready
+              path: /health/live
               port: http
             periodSeconds: 10
             failureThreshold: 3
