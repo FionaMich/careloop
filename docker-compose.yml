@@ -13,6 +13,12 @@ x-epic-integration-env: &epic-integration-env
   Epic__ClientId: 6a3c23e8-e3be-4e3a-b2d5-7acc490fb547
   Epic__RedirectUri: http://localhost:5173/smart/callback
   Epic__Polling__Enabled: "false"
+  # SMART Backend Services (ADR 0020) stay off until .env sets EPIC_BACKEND_CLIENT_ID. `make up` reads the PEM from
+  # EPIC_BACKEND_PRIVATE_KEY_PATH, because the container user cannot read a mode 600 key file through a bind mount.
+  Epic__Backend__ClientId: ${EPIC_BACKEND_CLIENT_ID:-}
+  Epic__Backend__KeyId: ${EPIC_BACKEND_KEY_ID:-}
+  Epic__Backend__JwksUrl: ${EPIC_BACKEND_JWKS_URL:-}
+  Epic__Backend__PrivateKeyPem: ${EPIC_BACKEND_PRIVATE_KEY_PEM:-}
   # The CareLoop Connector reads readings and cases through the gateway (ADR 0016).
   Connector__GatewayBaseUrl: http://gateway:8080
   # CDS Hooks: the public CDS Hooks sandbox is the only trusted caller locally; Epic's issuer and JWKS are added per deployment.

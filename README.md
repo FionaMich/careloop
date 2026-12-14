@@ -15,7 +15,7 @@ Chronic care between visits, for a fictional US health system connected to Epic.
 | AI | Claude through Anthropic's API with US-only processing, behind a safety gate; one retrieval pipeline (hybrid search, knowledge graph, corrective retrieval, claim-by-claim verification); every model call has a call card; every AI action is logged. |
 | Proof | `make test-all` runs unit, integration, edge-case, end-to-end, contract, evaluation, chaos and load tests. Every edge case has an ID and a test with that ID; `make test-edge` prints the table. |
 
-Status: closed on 12 December 2026 with CareLoop v1 (the core product and the Epic integration), v2 (the Imaging Lab) and the v3 Biosignals Lab built. The sections below describe the whole design; "How this was built" says what exists, and "Future work" lists what was designed but not built.
+Status: closed on 14 December 2026 with CareLoop v1 (the core product and the Epic integration, including a live read of the Epic sandbox through SMART Backend Services), v2 (the Imaging Lab), v3 (the Biosignals Lab, the CareLoop Connector and clinician licence checks against a Verified ID fake) and the v4 chaincode, tested on a real four-organisation Fabric network in CI. The sections below describe the whole design; "How this was built" says what exists, and "Future work" lists what was designed but not built.
 
 ## Platforms and accounts, and what CareLoop builds on each
 
@@ -396,7 +396,7 @@ sequenceDiagram
 
 **Without a sign-in: SMART Backend Services.** A second Epic app, "CareLoop Backend Services" (non-production client id `afbfc2fd-efd5-409b-a0b2-94503664b34f`), lets `epic-integration` read a sandbox chart with no person signing in. The service signs a short JWT with its own EC P-384 key (ES384, `kid` and `jku` in the header, `iss` and `sub` set to the client id, four minutes to live) and exchanges it at Epic's token endpoint with `grant_type=client_credentials`. Epic checks the signature against the public key set at the `jku` address, which is committed in `.well-known/epic-jwks-nonprod.json` and registered through a URL pinned to its commit. The private key never enters the repository. The access token stays in memory and is replaced once if Epic answers 401 (EC-EPIC-008).
 
-The app has six read-only R4 APIs and no write API. Epic returned these scopes: `system/Patient.read`, `system/Condition.read`, `system/MedicationRequest.read`, `system/Observation.read` and `system/AllergyIntolerance.read`. Because a backend app may read any patient it is allowed to see, a link is created only by `POST /v1/patients/{id}/epic/backend-link`, and only after Epic returns that Patient; an unknown or malformed id links nothing (EC-EPIC-007). The decision and its trade-off are in ADR 0020.
+The app has six read-only R4 APIs and no write API. Epic returned these scopes: `system/Patient.read`, `system/Condition.read`, `system/MedicationRequest.read`, `system/Observation.read` and `system/AllergyIntolerance.read`. Because a backend app may read any patient it is allowed to see, a link is created only by `POST /v1/patients/{id}/epic/backend-link`, and only after Epic returns that Patient; an unknown or malformed id links nothing (EC-EPIC-007). The gateway gives that one route its own `care-team` policy: with Entra sign-in on, only a token carrying the app role `CareTeam` gets through (a signed-in patient or a token with no role gets 403); with sign-in off, as on the dev cluster today, the route answers 401 to everyone, so a link can only be made from inside the cluster (EC-EPIC-009). Every other Epic route keeps the ordinary gateway policy. The decision and its trade-off are in ADR 0020.
 
 | Check against the real Epic sandbox (14 December 2026) | Result |
 | --- | --- |
@@ -407,6 +407,8 @@ The app has six read-only R4 APIs and no write API. Epic returned these scopes: 
 ![A terminal run against the real Epic on FHIR sandbox: the backend token request returns a Bearer token with five system read scopes, five FHIR reads of the synthetic test patient return HTTP 200, and the opt-in live test in epic-integration passes with none skipped](.github/readme/04-epic-integration/05-backend-services-live.jpg)
 
 New sandbox apps are refused with `invalid_client` until Epic has synced them; here that took under half an hour after "Save & Ready for Sandbox". To repeat the live check, set `EPIC_BACKEND_PRIVATE_KEY_PATH` to the key and run `dotnet test --filter EpicSandboxLiveTests` in `services/epic-integration`; without the variable the test is skipped, so CI never calls Epic.
+
+Both runtimes carry the backend settings. In Docker Compose they come from the git-ignored `.env` (`EPIC_BACKEND_CLIENT_ID`, `EPIC_BACKEND_KEY_ID`, `EPIC_BACKEND_JWKS_URL` and `EPIC_BACKEND_PRIVATE_KEY_PATH`); `make up` reads the key file and hands the PEM text to the container, because the non-root container user cannot read a mode 600 file through a bind mount, and with no client id the backend stays off. On AKS the private key lives in Key Vault as `epic-backend-private-key`, written once by `make epic-backend-key KEY=<file>` from a short-lived pod inside the cluster (the vault has only a private endpoint), and the Secrets Store CSI driver mounts it read-only at `/mnt/key-vault` with the pod's workload identity; the client id, key id and JWK Set URL are plain config in `values-dev.yaml`.
 
 Resources: Epic's OAuth 2.0 tutorial (fhir.epic.com/Documentation?docId=oauth2), the SMART App Launch specification (hl7.org/fhir/smart-app-launch), RFC 7636 for PKCE, and Medblocks' introduction to SMART on FHIR.
 
@@ -914,6 +916,7 @@ Designed in this repository's plans and not yet built, or built and tested but n
 - **Entra Verified ID, live**: `ledger-gateway` checks clinician licences through an interface that runs against a fake today. The live implementation needs the issuer authority, the credential type, an app registration and a public callback, which are Fiona's steps.
 - **Fabric in the cluster, Fabric CA and Caliper**: the chaincode runs on a four-organisation network in CI (`make chain-network`). Still to do: Fabric CA in place of `cryptogen`, a three-node Raft orderer, the Fabric Gateway client in `ledger-gateway` (in-memory today), Caliper benchmarks, and the network on AKS.
 - **Foundry Toolbox, and EHRbase, openFHIR, Neo4j and Hermes on AKS**: these run on a laptop only.
+- **Gateway sign-in on AKS and the CareTeam role**: the dev gateway runs with Entra token checks off, so the Epic backend link route is refused there and links are made from inside the cluster. Turning sign-in on needs the gateway's Entra app registration, a `CareTeam` app role assigned to care-team staff, and the web app sending tokens.
 - **Operations hardening**: SLOs with burn-rate alerts, golden-signal dashboards, synthetic monitoring, chaos tests and runbooks.
 
 ## Branches and releases

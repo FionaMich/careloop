@@ -48,6 +48,13 @@ builder.Services.AddOptions<AuthorizationOptions>().Configure<IConfiguration>((o
         if (enabled) p.RequireAuthenticatedUser();
         else p.RequireAssertion(_ => true);
     });
+    // A backend link lets CareLoop read any chart the Epic backend app may read (ADR 0020), so it needs the Entra app
+    // role CareTeam and stays shut while gateway sign-in is off.
+    o.AddPolicy("care-team", p =>
+    {
+        if (enabled) p.RequireAssertion(c => c.User.IsInRole("CareTeam") || c.User.HasClaim("roles", "CareTeam"));
+        else p.RequireAssertion(_ => false);
+    });
 });
 builder.Services.AddAuthorization();
 
