@@ -150,7 +150,7 @@ public static partial class EpicIntegrationApi
     /// <summary>
     /// Links a CareLoop patient to an Epic patient through SMART Backend Services: no one signs in to Epic, so the
     /// link is only stored after Epic itself returns that Patient to CareLoop's backend token.
-    /// shortcut: any gateway-authenticated caller may link; restrict to a care-team role before a real deployment.
+    /// The gateway admits only callers with the Entra app role CareTeam, and refuses this route while sign-in is off (EC-EPIC-009).
     /// </summary>
     private static async Task<Results<Ok<LinkView>, ValidationProblem, ProblemHttpResult, NotFound>> BackendLinkAsync(
         Guid patientId, BackendLinkRequest request, EpicIntegrationDb db, BackendTokenClient backend, EpicFhirClient fhir, TokenProtector protector,

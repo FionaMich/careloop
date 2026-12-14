@@ -145,16 +145,18 @@ public class GatewayTests
 
     static readonly SymmetricSecurityKey Key = new(Encoding.UTF8.GetBytes("test-signing-key-test-signing-key-123456"));
 
-    static string Token() => new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
+    static string Token(params string[] roles) => new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
     {
         Issuer = "test", Audience = "careloop-gateway",
+        Claims = roles.Length == 0 ? null : new Dictionary<string, object> { ["roles"] = roles },
         Expires = DateTime.UtcNow.AddMinutes(5),
         SigningCredentials = new SigningCredentials(Key, SecurityAlgorithms.HmacSha256),
     });
 
-    static GatewayFactory AuthFactory(string upstream, bool enabled)
+    static GatewayFactory AuthFactory(string upstream, bool enabled, string epic = "http://127.0.0.1:1")
     {
         var s = GatewayFactory.Clusters(upstream);
+        s["ReverseProxy:Clusters:epic-integration:Destinations:primary:Address"] = epic;
         s["Gateway:Auth:Enabled"] = enabled.ToString();
         return new GatewayFactory(s, services => services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, o =>
         {
@@ -206,5 +208,45 @@ public class GatewayTests
 
         Assert.Equal(HttpStatusCode.OK, (await f.CreateClient().GetAsync("/cds-services", TestContext.Current.CancellationToken)).StatusCode);
         Assert.Equal("/cds-services", up.Paths.Single());
+    }
+
+    static string BackendLink() => $"/epic-integration/v1/patients/{Guid.NewGuid()}/epic/backend-link";
+
+    [Fact]
+    public async Task EC_EPIC_009_backend_link_is_refused_while_gateway_sign_in_is_off_and_other_epic_routes_still_pass()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var up = await FakeUpstream.StartAsync();
+        await using var f = AuthFactory("http://127.0.0.1:1", enabled: false, epic: up.Address);
+        var client = f.CreateClient();
+
+        var link = await client.PostAsync(BackendLink(), JsonContent.Create(new { epicPatientId = "eSynthetic1" }), ct);
+        Assert.Equal(HttpStatusCode.Unauthorized, link.StatusCode);
+        Assert.Empty(up.Paths);
+
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/epic-integration/v1/smart/authorize", ct)).StatusCode);
+        Assert.Equal("/v1/smart/authorize", up.Paths.Single());
+    }
+
+    [Fact]
+    public async Task EC_EPIC_009_backend_link_needs_the_care_team_role_when_sign_in_is_on()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var up = await FakeUpstream.StartAsync();
+        await using var f = AuthFactory("http://127.0.0.1:1", enabled: true, epic: up.Address);
+        var client = f.CreateClient();
+        var path = BackendLink();
+        HttpRequestMessage Post(string token) => new(HttpMethod.Post, path)
+        {
+            Headers = { Authorization = new AuthenticationHeaderValue("Bearer", token) },
+            Content = JsonContent.Create(new { epicPatientId = "eSynthetic1" }),
+        };
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.SendAsync(Post(Token()), ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.SendAsync(Post(Token("Patient")), ct)).StatusCode);
+        Assert.Empty(up.Paths);
+
+        Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(Post(Token("CareTeam")), ct)).StatusCode);
+        Assert.Equal(path["/epic-integration".Length..], up.Paths.Single());
     }
 }
