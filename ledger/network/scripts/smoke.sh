@@ -28,7 +28,8 @@ refused() { # description, expected text, command...
   local d=$1 want=$2 out; shift 2
   if out=$("$@"); then echo "FAIL  $d (it was accepted)"; echo "$out"; exit 1; fi
   if ! grep -q -- "$want" <<<"$out"; then echo "FAIL  $d (expected '$want')"; echo "$out"; exit 1; fi
-  echo "PASS  $d (refused: $want)"
+  echo "PASS  $d"
+  echo "        refused: $(grep -m1 -o -- "$want.*" <<<"$out" | cut -c1-110)"
 }
 is() { # description, expected, actual
   if [ "$2" != "$3" ]; then echo "FAIL  $1: expected '$2', got '$3'"; exit 1; fi
@@ -55,7 +56,7 @@ one() {
     invoke hospital hospital,clinic referral:Move '["ref-ci-00000001","accepted"]'
   ok "the clinic accepts, endorsed by both sides" invoke clinic clinic,hospital referral:Move '["ref-ci-00000001","accepted"]'
   is "the clinic reads the pointer from the two organisations' private collection" "$POINTER" "$(query clinic referral:Pointer '["ref-ci-00000001"]')"
-  refused "the pharmacy cannot read the pointer" Error query pharmacy referral:Pointer '["ref-ci-00000001"]'
+  refused "the pharmacy cannot read the pointer" "read access" query pharmacy referral:Pointer '["ref-ci-00000001"]'
   local public
   public=$(query pharmacy referral:Get '["ref-ci-00000001"]')
   is "the pharmacy's copy of public state shows the referral as accepted" accepted "$(jq -r .state <<<"$public")"
