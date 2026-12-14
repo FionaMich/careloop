@@ -15,7 +15,7 @@ Chronic care between visits, for a fictional US health system connected to Epic.
 | AI | Claude through Anthropic's API with US-only processing, behind a safety gate; one retrieval pipeline (hybrid search, knowledge graph, corrective retrieval, claim-by-claim verification); every model call has a call card; every AI action is logged. |
 | Proof | `make test-all` runs unit, integration, edge-case, end-to-end, contract, evaluation, chaos and load tests. Every edge case has an ID and a test with that ID; `make test-edge` prints the table. |
 
-Status: closed on 12 December 2026 with CareLoop v1 (the core product and the Epic integration), v2 (the Imaging Lab) and the v3 Biosignals Lab built. The sections below describe the whole design; "How this was built" says what exists, and "Future work" lists what was designed but not built.
+Status: closed on 14 December 2026 with CareLoop v1 (the core product and the Epic integration, including a live read of the Epic sandbox through SMART Backend Services), v2 (the Imaging Lab), v3 (the Biosignals Lab, the CareLoop Connector and clinician licence checks against a Verified ID fake) and the v4 chaincode, tested on a real four-organisation Fabric network in CI. The sections below describe the whole design; "How this was built" says what exists, and "Future work" lists what was designed but not built.
 
 ## Platforms and accounts, and what CareLoop builds on each
 
@@ -916,6 +916,7 @@ Designed in this repository's plans and not yet built, or built and tested but n
 - **Entra Verified ID, live**: `ledger-gateway` checks clinician licences through an interface that runs against a fake today. The live implementation needs the issuer authority, the credential type, an app registration and a public callback, which are Fiona's steps.
 - **Fabric in the cluster, Fabric CA and Caliper**: the chaincode runs on a four-organisation network in CI (`make chain-network`). Still to do: Fabric CA in place of `cryptogen`, a three-node Raft orderer, the Fabric Gateway client in `ledger-gateway` (in-memory today), Caliper benchmarks, and the network on AKS.
 - **Foundry Toolbox, and EHRbase, openFHIR, Neo4j and Hermes on AKS**: these run on a laptop only.
+- **Gateway sign-in on AKS and the CareTeam role**: the dev gateway runs with Entra token checks off, so the Epic backend link route is refused there and links are made from inside the cluster. Turning sign-in on needs the gateway's Entra app registration, a `CareTeam` app role assigned to care-team staff, and the web app sending tokens.
 - **Operations hardening**: SLOs with burn-rate alerts, golden-signal dashboards, synthetic monitoring, chaos tests and runbooks.
 
 ## Branches and releases
