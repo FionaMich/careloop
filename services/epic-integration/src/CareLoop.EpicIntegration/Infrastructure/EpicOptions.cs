@@ -23,6 +23,32 @@ public sealed class EpicOptions
 
     public PollingOptions Polling { get; set; } = new();
 
+    /// <summary>SMART Backend Services (no sign-in). Null unless <c>Epic:Backend:ClientId</c> is set.</summary>
+    public BackendOptions? Backend { get; set; }
+
+    /// <summary>
+    /// The backend app's non-production client id and its EC P-384 signing key. The key comes from a file outside the
+    /// repository (user-secrets locally, the Key Vault CSI mount on AKS); only the public half is published, at <see cref="JwksUrl"/>.
+    /// </summary>
+    public sealed class BackendOptions
+    {
+        public string ClientId { get; set; } = "";
+
+        public string TokenUrl { get; set; } = "https://fhir.epic.com/interconnect-fhir-oauth/oauth2/token";
+
+        public string FhirBaseUrl { get; set; } = "https://fhir.epic.com/interconnect-fhir-oauth/api/FHIR/R4/";
+
+        /// <summary>Epic accepts ES384 only when the JWT header names the JWK Set URL (<c>jku</c>) registered with the app.</summary>
+        public string JwksUrl { get; set; } = "";
+
+        public string KeyId { get; set; } = "";
+
+        public string PrivateKeyPath { get; set; } = "";
+
+        /// <summary>The key itself instead of a path; tests use it.</summary>
+        public string PrivateKeyPem { get; set; } = "";
+    }
+
     public sealed class PollingOptions
     {
         public bool Enabled { get; set; } = true;

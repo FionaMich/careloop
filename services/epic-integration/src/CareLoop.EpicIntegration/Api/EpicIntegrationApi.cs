@@ -27,6 +27,7 @@ public static partial class EpicIntegrationApi
     {
         v1.MapGet("/smart/authorize", AuthorizeAsync);
         v1.MapGet("/smart/callback", CallbackAsync);
+        v1.MapPost("/patients/{patientId:guid}/epic/backend-link", BackendLinkAsync);
         v1.MapPost("/patients/{patientId:guid}/epic/sync", SyncAsync);
         v1.MapGet("/patients/{patientId:guid}/epic/summary", GetSummaryAsync);
         return v1;
@@ -138,6 +139,57 @@ public static partial class EpicIntegrationApi
         else
         {
             link.Relink(tokens.EpicPatientId, issuer, protectedTokens, now);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        return TypedResults.Ok(LinkView.From(link));
+    }
+
+    public sealed record BackendLinkRequest(string? EpicPatientId);
+
+    /// <summary>
+    /// Links a CareLoop patient to an Epic patient through SMART Backend Services: no one signs in to Epic, so the
+    /// link is only stored after Epic itself returns that Patient to CareLoop's backend token.
+    /// shortcut: any gateway-authenticated caller may link; restrict to a care-team role before a real deployment.
+    /// </summary>
+    private static async Task<Results<Ok<LinkView>, ValidationProblem, ProblemHttpResult, NotFound>> BackendLinkAsync(
+        Guid patientId, BackendLinkRequest request, EpicIntegrationDb db, BackendTokenClient backend, EpicFhirClient fhir, TokenProtector protector,
+        TimeProvider clock, CancellationToken cancellationToken)
+    {
+        if (!backend.Configured)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (patientId == Guid.Empty || request.EpicPatientId is not { } epicId || !FhirId().IsMatch(epicId))
+        {
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["epicPatientId"] = ["A FHIR resource id: letters, digits, '-' and '.', at most 64 characters."],
+            });
+        }
+
+        var baseUri = new Uri(backend.Settings.FhirBaseUrl.TrimEnd('/') + "/");
+        try
+        {
+            await fhir.ReadAsync<Patient>(baseUri, await backend.GetAccessTokenAsync(cancellationToken), $"Patient/{epicId}", cancellationToken);
+        }
+        catch (Exception e) when (e is EpicReadException or EpicUnauthorizedException)
+        {
+            return Problem("Epic did not confirm the patient", "Epic did not return that Patient to CareLoop's backend app.");
+        }
+
+        var now = clock.GetUtcNow();
+        var protectedTokens = protector.Protect(TokenSet.ForBackend(epicId));
+        var link = await db.EpicLinks.FindAsync([patientId], cancellationToken);
+        if (link is null)
+        {
+            link = EpicLink.Create(patientId, epicId, baseUri, protectedTokens, now);
+            db.EpicLinks.Add(link);
+        }
+        else
+        {
+            link.Relink(epicId, baseUri, protectedTokens, now);
         }
 
         await db.SaveChangesAsync(cancellationToken);

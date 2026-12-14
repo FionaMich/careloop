@@ -36,6 +36,7 @@ builder.Services.AddHttpClient("epic").AddStandardResilienceHandler(resilience =
 });
 builder.Services.AddHttpClient<EpicFhirClient>("epic");
 builder.Services.AddHttpClient<SmartClient>("epic");
+builder.Services.AddSingleton<BackendTokenClient>();
 
 // CDS Hooks: the EHR's JWT is checked against its allow-listed JWKS; Hermes answers SNOMED CT subsumption when configured.
 // Epic FHIR MCP server for CareLoop's own agents: read-only tools, patient from the verified session header.
