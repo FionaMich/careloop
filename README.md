@@ -842,7 +842,7 @@ Epic's AI assistants call outside apps over MCP. The Connector is that outside a
 </details>
 
 <details>
-<summary><strong>22 to 26. Care network ledger</strong>: consent, referral and AI provenance chaincode, and the gateway every service uses, tested without a network</summary>
+<summary><strong>22 to 26. Care network ledger</strong>: consent, referral and AI provenance chaincode on a real four-organisation Fabric network, and the gateway every service uses</summary>
 
 `ledger/chaincode` holds three TypeScript contracts (fabric-contract-api 2.5) for four organisations: a hospital, a specialist clinic, an imaging centre and a pharmacy. `make chain` builds them and runs the unit tests against a fake world state.
 
@@ -869,9 +869,24 @@ sequenceDiagram
 - **Only hashes go on the ledger.** Each patient has a random salt held only by `ledger-gateway`; the ledger sees `SHA-256(salt + patient id)`. Deleting the salt is how erasure works: the hashes stay, but nothing links them to the patient and no consent matches again (EC-LED-009, EC-LED-010).
 - **The organisation comes from identity, not from a request.** On Fabric it is the submitter's certificate; in `ledger-gateway` it is the instance's configured MSP id.
 - **`ledger-gateway` is internal.** It has no route on the public gateway, because its calls change consent and erase links.
-- **Not run yet.** No Fabric peer, CA or orderer has been started. `ledger-gateway` uses an in-memory ledger with the same rules, tested case by case against the chaincode's edge cases. The Fabric Gateway client is the second implementation, added with the network.
+- **`ledger-gateway` still uses an in-memory ledger.** It applies the same rules and is tested case by case against the chaincode's edge cases. The Fabric Gateway client is its second implementation, not built yet.
 
 <img src=".github/readme/22-care-network-ledger/01-chaincode-tests.jpg" alt="Terminal: make chain runs the consent, provenance and referral contract tests, 17 passed in 3 files" width="820">
+
+**On a real network.** `make chain-network` (`ledger/network/`) starts Hyperledger Fabric 2.5 in Docker: one Raft orderer and one peer each for the hospital, specialist clinic, imaging centre and pharmacy, on one channel with TLS everywhere. It installs the chaincode on all four peers, and each organisation approves it with the referral private data collections and an endorsement policy of any two organisations. Then it runs the care journey with real transactions. The `fabric-network` GitHub Actions workflow runs it on every change under `ledger/`, so the 1.5 GB of Fabric images never reach a laptop.
+
+| What the run proves | How |
+| --- | --- |
+| Endorsement policy is enforced by the network | A consent grant endorsed by one organisation is invalidated with `ENDORSEMENT_POLICY_FAILURE` and leaves nothing behind (EC-LED-011) |
+| Private data stays between the two parties | The clinic reads the referral pointer; the pharmacy's peer refuses with Fabric's private data read check, and the pointer never appears in public state |
+| Contract rules hold on chain | A replayed Send, the sender accepting its own referral and a second provenance record are each refused (EC-LED-005, EC-LED-007) |
+| Provenance catches a changed result | The recorded output verifies; a changed output does not (EC-LED-003) |
+| Revoked consent stops the next check | After Revoke, IsAllowed is false on the clinic's and the pharmacy's peers (EC-LED-002) |
+| One organisation down does not stop the others | With the pharmacy peer stopped, imaging and hospital record and approve a result; once restarted, the pharmacy catches up and all four peers report the same ledger height |
+
+Identities come from `cryptogen`, a stand-in for Fabric CA, and the orderer is a single Raft node; both are enough to prove the contracts and policies, not a production topology.
+
+<img src=".github/readme/22-care-network-ledger/03-fabric-network-run.jpg" alt="Terminal: the fabric-network GitHub Actions run on 14 December 2026, 22 checks passed on four peers, including endorsement failure, private data refusal, a peer stopped and caught up, and equal ledger height 13 on every peer" width="820">
 
 </details>
 
@@ -882,7 +897,7 @@ Designed in this repository's plans and not yet built, or built and tested but n
 - **Biosignals on AKS and into the worklist**: the `biosignals` service runs in Docker Compose; its chart exists but is not in the Argo CD list yet, and a triaged recording does not yet raise a worklist case. MQTT device ingest is not built.
 - **CareLoop Connector with a real Epic context**: the Connector is tested with a mock MCP client and the `X-Epic-Patient-Id` header. Epic's Agent Factory contract (how the patient context and token arrive) is confirmed only from the public documentation, so the header mapping may change once Epic grants test access.
 - **Entra Verified ID, live**: `ledger-gateway` checks clinician licences through an interface that runs against a fake today. The live implementation needs the issuer authority, the credential type, an app registration and a public callback, which are Fiona's steps.
-- **Fabric network and Caliper**: the consent, referral and provenance chaincode and `ledger-gateway` are built and tested without a network. Peers, Fabric CAs, the Raft orderer, endorsement failure tests and Caliper benchmarks are not run yet, and `ledger-gateway` uses an in-memory ledger.
+- **Fabric in the cluster, Fabric CA and Caliper**: the chaincode runs on a four-organisation network in CI (`make chain-network`). Still to do: Fabric CA in place of `cryptogen`, a three-node Raft orderer, the Fabric Gateway client in `ledger-gateway` (in-memory today), Caliper benchmarks, and the network on AKS.
 - **Foundry Toolbox, and EHRbase, openFHIR, Neo4j and Hermes on AKS**: these run on a laptop only.
 - **Operations hardening**: SLOs with burn-rate alerts, golden-signal dashboards, synthetic monitoring, chaos tests and runbooks.
 
