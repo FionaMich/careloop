@@ -38,7 +38,7 @@ public sealed class BackendServicesTests(IntegrationFixture fixture)
     {
         using var client = fixture.Client();
         var patientId = Guid.NewGuid();
-        fixture.Epic.Server.Given(FakeEpic.Get("/fhir/Patient/eSynUnknown")).AtPriority(1).RespondWith(fixture.Epic.Outcome(404));
+        fixture.Epic.Server.Given(FakeEpic.Get("/fhir/Patient/eSynUnknown")).AtPriority(1).RespondWith(FakeEpic.Json("{}", 404));
 
         var refused = await client.PostAsJsonAsync($"/v1/patients/{patientId}/epic/backend-link", new { epicPatientId = "eSynUnknown" }, Ct);
         var malformed = await client.PostAsJsonAsync($"/v1/patients/{patientId}/epic/backend-link", new { epicPatientId = "../Patient?x=1" }, Ct);
