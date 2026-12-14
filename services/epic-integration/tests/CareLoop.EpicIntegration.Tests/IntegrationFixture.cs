@@ -64,6 +64,9 @@ public sealed class IntegrationFixture : IAsyncLifetime
     /// <summary>The recorded Epic sandbox, shared by every test; tests keep apart by using their own Epic patient ids.</summary>
     public FakeEpic Epic { get; } = new();
 
+    /// <summary>A throwaway P-384 key for the backend app; only this process ever sees it.</summary>
+    public System.Security.Cryptography.ECDsa BackendKey { get; } = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP384);
+
     public const string CdsBaseUrl = "https://careloop.synthetic.test";
 
     /// <summary>The EHR's CDS Hooks signing key; its JWKS is served by the fake Epic server.</summary>
@@ -106,6 +109,12 @@ public sealed class IntegrationFixture : IAsyncLifetime
             web.UseSetting("Epic:RedirectUri", "http://localhost:5173/smart/callback");
             web.UseSetting("Epic:RetryDelay", "00:00:00.050");
             web.UseSetting("Epic:Polling:Enabled", "false");
+            web.UseSetting("Epic:Backend:ClientId", "synthetic-backend-client");
+            web.UseSetting("Epic:Backend:TokenUrl", Epic.BackendTokenUrl);
+            web.UseSetting("Epic:Backend:FhirBaseUrl", Epic.Issuer);
+            web.UseSetting("Epic:Backend:JwksUrl", "https://careloop.synthetic.test/.well-known/epic-jwks.json");
+            web.UseSetting("Epic:Backend:KeyId", "synthetic-kid");
+            web.UseSetting("Epic:Backend:PrivateKeyPem", BackendKey.ExportECPrivateKeyPem());
             web.UseSetting("CdsHooks:PublicBaseUrl", CdsBaseUrl);
             web.UseSetting("CdsHooks:TrustedClients:0:Issuer", CdsJwtValidatorTests.Issuer);
             web.UseSetting("CdsHooks:TrustedClients:0:JwksUrl", CdsJwksUrl);

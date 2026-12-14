@@ -17,6 +17,7 @@ public sealed class EpicSync(
     IDbContextOutbox<EpicIntegrationDb> outbox,
     EpicFhirClient fhir,
     SmartClient smart,
+    BackendTokenClient backend,
     TokenProtector protector,
     TimeProvider clock,
     ILogger<EpicSync> logger)
@@ -166,6 +167,19 @@ public sealed class EpicSync(
     private async Task<T> ReadAsync<T>(Session session, string relativePath, CancellationToken cancellationToken)
         where T : Resource
     {
+        if (session.Tokens.Backend)
+        {
+            try
+            {
+                return await fhir.ReadAsync<T>(session.Link.BaseUri, await backend.GetAccessTokenAsync(cancellationToken), relativePath, cancellationToken);
+            }
+            catch (EpicUnauthorizedException)
+            {
+                backend.Invalidate();
+                return await fhir.ReadAsync<T>(session.Link.BaseUri, await backend.GetAccessTokenAsync(cancellationToken), relativePath, cancellationToken);
+            }
+        }
+
         try
         {
             return await fhir.ReadAsync<T>(session.Link.BaseUri, session.Tokens.AccessToken, relativePath, cancellationToken);

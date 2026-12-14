@@ -393,6 +393,21 @@ sequenceDiagram
 
 **Opening the sign-in yourself.** With `make up` running and the web app on port 5173, open `http://localhost:5173/epic-integration/v1/smart/authorize?patientId=<a CareLoop patient id>&iss=https%3A%2F%2Ffhir.epic.com%2Finterconnect-fhir-oauth%2Fapi%2FFHIR%2FR4`, sign in as one of Epic's provider test users, and the callback links the chart. `POST /epic-integration/v1/patients/{id}/epic/sync` then reads it.
 
+
+**Without a sign-in: SMART Backend Services.** A second Epic app, "CareLoop Backend Services" (non-production client id `afbfc2fd-efd5-409b-a0b2-94503664b34f`), lets `epic-integration` read a sandbox chart with no person signing in. The service signs a short JWT with its own EC P-384 key (ES384, `kid` and `jku` in the header, `iss` and `sub` set to the client id, four minutes to live) and exchanges it at Epic's token endpoint with `grant_type=client_credentials`. Epic checks the signature against the public key set at the `jku` address, which is committed in `.well-known/epic-jwks-nonprod.json` and registered through a URL pinned to its commit. The private key never enters the repository. The access token stays in memory and is replaced once if Epic answers 401 (EC-EPIC-008).
+
+The app has six read-only R4 APIs and no write API. Epic returned these scopes: `system/Patient.read`, `system/Condition.read`, `system/MedicationRequest.read`, `system/Observation.read` and `system/AllergyIntolerance.read`. Because a backend app may read any patient it is allowed to see, a link is created only by `POST /v1/patients/{id}/epic/backend-link`, and only after Epic returns that Patient; an unknown or malformed id links nothing (EC-EPIC-007). The decision and its trade-off are in ADR 0020.
+
+| Check against the real Epic sandbox (14 December 2026) | Result |
+| --- | --- |
+| Token request with the signed assertion | Bearer token, 3600 seconds, the five `system/*.read` scopes |
+| `Patient/{id}` for Epic's synthetic test patient Camila Lopez | 200 |
+| Problem list, active medication orders, vital signs, allergies | 200 each, with entries |
+
+![A terminal run against the real Epic on FHIR sandbox: the backend token request returns a Bearer token with five system read scopes, five FHIR reads of the synthetic test patient return HTTP 200, and the opt-in live test in epic-integration passes with none skipped](.github/readme/04-epic-integration/05-backend-services-live.jpg)
+
+New sandbox apps are refused with `invalid_client` until Epic has synced them; here that took under half an hour after "Save & Ready for Sandbox". To repeat the live check, set `EPIC_BACKEND_PRIVATE_KEY_PATH` to the key and run `dotnet test --filter EpicSandboxLiveTests` in `services/epic-integration`; without the variable the test is skipped, so CI never calls Epic.
+
 Resources: Epic's OAuth 2.0 tutorial (fhir.epic.com/Documentation?docId=oauth2), the SMART App Launch specification (hl7.org/fhir/smart-app-launch), RFC 7636 for PKCE, and Medblocks' introduction to SMART on FHIR.
 
 </details>

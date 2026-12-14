@@ -1,7 +1,13 @@
 namespace CareLoop.EpicIntegration.Domain;
 
-/// <summary>The SMART token response, kept only in protected form (see TokenProtector). Never logged, never in an event.</summary>
-public sealed record TokenSet(string AccessToken, string? RefreshToken, DateTimeOffset ExpiresAt, string? Scope, string EpicPatientId, string? FhirUser);
+/// <summary>
+/// The SMART token response, kept only in protected form (see TokenProtector). Never logged, never in an event.
+/// A <paramref name="Backend"/> set holds no token: reads use the service's own backend token instead.
+/// </summary>
+public sealed record TokenSet(string AccessToken, string? RefreshToken, DateTimeOffset ExpiresAt, string? Scope, string EpicPatientId, string? FhirUser, bool Backend = false)
+{
+    public static TokenSet ForBackend(string epicPatientId) => new("", null, DateTimeOffset.MaxValue, null, epicPatientId, null, Backend: true);
+}
 
 /// <summary>
 /// One CareLoop patient's connection to one Epic patient record. The CareLoop patient id is the identity that

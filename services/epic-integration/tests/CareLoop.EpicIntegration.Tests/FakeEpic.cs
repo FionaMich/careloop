@@ -19,7 +19,14 @@ public sealed class FakeEpic : IDisposable
     {
         Server.Given(Request.Create().WithPath("/fhir/.well-known/smart-configuration").UsingGet())
             .RespondWith(Json(Fixture("synthetic-smart-configuration.json")));
+        Server.Given(Request.Create().WithPath("/oauth2/backend-token").UsingPost().WithBody(new WildcardMatcher("*grant_type=client_credentials*")))
+            .RespondWith(Json("""{"access_token":"synthetic-backend-access","token_type":"Bearer","expires_in":3600}"""));
     }
+
+    /// <summary>The token endpoint CareLoop's backend app (no sign-in) uses; kept apart from the SMART one so their counts stay separate.</summary>
+    public string BackendTokenUrl => $"{Server.Url}/oauth2/backend-token";
+
+    public int BackendTokenRequests() => Server.LogEntries.Count(e => e.RequestMessage!.Path == "/oauth2/backend-token");
 
     /// <summary>The SMART <c>iss</c>: the FHIR base URL.</summary>
     public string Issuer => $"{Server.Url}/fhir";
