@@ -4,7 +4,7 @@ SHELL := /bin/bash
 DOTNET ?= $(shell command -v dotnet 2>/dev/null || echo $(HOME)/.dotnet/dotnet)
 COMPOSE := docker compose
 
-.PHONY: help lab-test lab-data bio-test bio-service-test bio-data bio-train imaging-test imaging-models-push imaging-key load-imaging load-imaging-aks interview ollama-pull power-schema power-sync power-export power-pcf power-theme new-service test-template up down seed seed-cohort test test-edge test-e2e test-contract eval chaos load load-aks assistant-key cluster-up screenshots chain chain-bench deploy destroy test-all build mobile test-mobile
+.PHONY: help lab-test lab-data bio-test bio-service-test bio-data bio-train imaging-test imaging-models-push imaging-key load-imaging load-imaging-aks interview ollama-pull power-schema power-sync power-export power-pcf power-theme new-service test-template up down seed seed-cohort test test-edge test-e2e test-contract eval chaos load load-aks assistant-key cluster-up screenshots chain chain-network chain-bench deploy destroy test-all build mobile test-mobile
 
 help: ## List commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -127,8 +127,11 @@ cluster-up: ## Local kind cluster with Tilt
 screenshots: test-e2e ## Capture README screenshots from the end-to-end tests (written to .github/readme/08-web-app/)
 	@ls .github/readme/08-web-app/
 
-chain: ## Build and unit-test the consent, referral and provenance chaincode (no Fabric network yet)
+chain: ## Build and unit-test the consent, referral and provenance chaincode
 	cd ledger/chaincode && npm ci && npm run build && npm test
+
+chain-network: chain ## Run the chaincode on a real four-organisation Fabric network in Docker (pulls ~1.5 GB of images; CI runs it)
+	ledger/network/run.sh
 
 chain-bench: ## Caliper benchmarks need the Fabric network (future work)
 	@echo "Caliper needs a running Fabric network; see README Future work"; exit 0

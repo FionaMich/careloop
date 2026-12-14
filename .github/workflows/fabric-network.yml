@@ -1,0 +1,40 @@
+name: fabric-network
+
+on:
+  push:
+    paths: ['ledger/**', '.github/workflows/fabric-network.yml']
+  pull_request:
+    paths: ['ledger/**', '.github/workflows/fabric-network.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  care-network:
+    name: care network (four organisations)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ledger/chaincode/package-lock.json
+      - name: Build the chaincode
+        working-directory: ledger/chaincode
+        run: npm ci && npm run build
+      - name: Pull Fabric images
+        run: for i in peer orderer tools nodeenv; do docker pull -q hyperledger/fabric-$i:2.5; done
+      - name: Start the network, deploy the chaincode and run the care journey
+        run: ledger/network/run.sh 2>&1 | tee ledger/network/smoke.log
+      - name: Keep the log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: care-network-log
+          path: |
+            ledger/network/smoke.log
+            ledger/network/network-logs.txt
+          if-no-files-found: ignore

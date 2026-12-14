@@ -1,0 +1,28 @@
+# Synthetic test identities for the CI care network. cryptogen stands in for Fabric CA here; nothing is kept.
+OrdererOrgs:
+  - Name: Orderer
+    Domain: careloop.test
+    EnableNodeOUs: true
+    Specs:
+      - Hostname: orderer
+PeerOrgs:
+  - Name: Hospital
+    Domain: hospital.careloop.test
+    EnableNodeOUs: true
+    Template: { Count: 1 }
+    Users: { Count: 1 }
+  - Name: SpecialistClinic
+    Domain: clinic.careloop.test
+    EnableNodeOUs: true
+    Template: { Count: 1 }
+    Users: { Count: 1 }
+  - Name: ImagingCentre
+    Domain: imaging.careloop.test
+    EnableNodeOUs: true
+    Template: { Count: 1 }
+    Users: { Count: 1 }
+  - Name: Pharmacy
+    Domain: pharmacy.careloop.test
+    EnableNodeOUs: true
+    Template: { Count: 1 }
+    Users: { Count: 1 }
