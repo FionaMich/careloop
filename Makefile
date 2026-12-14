@@ -4,13 +4,14 @@ SHELL := /bin/bash
 DOTNET ?= $(shell command -v dotnet 2>/dev/null || echo $(HOME)/.dotnet/dotnet)
 COMPOSE := docker compose
 
-.PHONY: help lab-test lab-data bio-test bio-service-test bio-data bio-train imaging-test imaging-models-push imaging-key load-imaging load-imaging-aks interview ollama-pull power-schema power-sync power-export power-pcf power-theme new-service test-template up down seed seed-cohort test test-edge test-e2e test-contract eval chaos load load-aks assistant-key cluster-up screenshots chain chain-network chain-bench deploy destroy test-all build mobile test-mobile
+.PHONY: help lab-test lab-data bio-test bio-service-test bio-data bio-train imaging-test imaging-models-push imaging-key load-imaging load-imaging-aks interview ollama-pull power-schema power-sync power-export power-pcf power-theme new-service test-template up down seed seed-cohort test test-edge test-e2e test-contract eval chaos load load-aks assistant-key epic-backend-key cluster-up screenshots chain chain-network chain-bench deploy destroy test-all build mobile test-mobile
 
 help: ## List commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
 
 up: ## Whole stack in Docker Compose with fakes for every outside service
-	$(COMPOSE) up --build -d
+	@key=$$(sed -n 's/^EPIC_BACKEND_PRIVATE_KEY_PATH=//p' .env 2>/dev/null); \
+	EPIC_BACKEND_PRIVATE_KEY_PEM="$$( [ -n "$$key" ] && cat "$$key" )" $(COMPOSE) up --build -d
 	@echo "gateway: http://localhost:8080  care-record: 8091  readings: 8092  care-coordination: 8093  epic-integration: 8094  assistant: 8095 (809x so Expo Metro keeps 8081)  rabbitmq: http://localhost:15672"
 
 down: ## Stop the stack and drop its volumes
@@ -95,6 +96,10 @@ imaging-models-push: ## Upload the trained model files (ONNX, sidecars, PatchCor
 
 imaging-key: ## Type the Anthropic key into Key Vault for report drafting; then set existingSecret in deploy/charts/imaging/values-dev.yaml
 	infra/scripts/keyvault-secret.sh $(KEY_VAULT) anthropic-api-key
+
+epic-backend-key: ## Copy the Epic backend private key file into Key Vault from inside the cluster: make epic-backend-key KEY=path/to/key.pem
+	@test -n "$(KEY)" || { echo "usage: make epic-backend-key KEY=path/to/key.pem"; exit 1; }
+	infra/scripts/keyvault-secret-file.sh $(KEY_VAULT) epic-backend-private-key "$(KEY)"
 
 assistant-key: ## Type the Anthropic key into Key Vault (kv-careloop-dev-8a56) from inside the cluster; then set keyVault.enabled in deploy/charts/assistant/values-dev.yaml
 	infra/scripts/keyvault-secret.sh $(KEY_VAULT) anthropic-api-key

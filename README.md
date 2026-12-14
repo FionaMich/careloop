@@ -408,6 +408,8 @@ The app has six read-only R4 APIs and no write API. Epic returned these scopes: 
 
 New sandbox apps are refused with `invalid_client` until Epic has synced them; here that took under half an hour after "Save & Ready for Sandbox". To repeat the live check, set `EPIC_BACKEND_PRIVATE_KEY_PATH` to the key and run `dotnet test --filter EpicSandboxLiveTests` in `services/epic-integration`; without the variable the test is skipped, so CI never calls Epic.
 
+Both runtimes carry the backend settings. In Docker Compose they come from the git-ignored `.env` (`EPIC_BACKEND_CLIENT_ID`, `EPIC_BACKEND_KEY_ID`, `EPIC_BACKEND_JWKS_URL` and `EPIC_BACKEND_PRIVATE_KEY_PATH`); `make up` reads the key file and hands the PEM text to the container, because the non-root container user cannot read a mode 600 file through a bind mount, and with no client id the backend stays off. On AKS the private key lives in Key Vault as `epic-backend-private-key`, written once by `make epic-backend-key KEY=<file>` from a short-lived pod inside the cluster (the vault has only a private endpoint), and the Secrets Store CSI driver mounts it read-only at `/mnt/key-vault` with the pod's workload identity; the client id, key id and JWK Set URL are plain config in `values-dev.yaml`.
+
 Resources: Epic's OAuth 2.0 tutorial (fhir.epic.com/Documentation?docId=oauth2), the SMART App Launch specification (hl7.org/fhir/smart-app-launch), RFC 7636 for PKCE, and Medblocks' introduction to SMART on FHIR.
 
 </details>
