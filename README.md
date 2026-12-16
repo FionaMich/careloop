@@ -15,7 +15,7 @@ Chronic care between visits, for a fictional US health system connected to Epic.
 | AI | Claude through Anthropic's API with US-only processing, behind a safety gate; one retrieval pipeline (hybrid search, knowledge graph, corrective retrieval, claim-by-claim verification); every model call has a call card; every AI action is logged. |
 | Proof | `make test-all` runs unit, integration, edge-case, end-to-end, contract, evaluation, chaos and load tests. Every edge case has an ID and a test with that ID; `make test-edge` prints the table. |
 
-Status: closed on 14 December 2026 with CareLoop v1 (the core product and the Epic integration, including a live read of the Epic sandbox through SMART Backend Services), v2 (the Imaging Lab), v3 (the Biosignals Lab, the CareLoop Connector and clinician licence checks against a Verified ID fake) and the v4 chaincode, tested on a real four-organisation Fabric network in CI. The sections below describe the whole design; "How this was built" says what exists, and "Future work" lists what was designed but not built.
+Status: CareLoop v1 (the core product and the Epic integration, including a live read of the Epic sandbox through SMART Backend Services), v2 (the Imaging Lab), v3 (the Biosignals Lab, the CareLoop Connector and clinician licence checks against a Verified ID fake) and the v4 chaincode, tested on a real four-organisation Fabric network in CI. The sections below describe the whole design; "How this was built" says what exists, and "Future work" lists what was designed but not built.
 
 ## Platforms and accounts, and what CareLoop builds on each
 
