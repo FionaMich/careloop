@@ -43,11 +43,11 @@ test-edge: ## Only the edge-case tests, printed as a table of IDs
 	$(DOTNET) test --solution CareLoop.sln --filter-trait "Category=EdgeCase" --output Detailed --ignore-exit-code 8 | tee artifacts/edge-cases.log
 	@./scripts/edge-case-report.sh artifacts/edge-cases.log
 
-test-e2e: ## End-to-end journeys (Playwright for the web app in mock mode; Maestro for mobile later)
+test-e2e: ## End-to-end journeys (Playwright for the web app in mock mode)
 	cd apps/web && npm ci --no-audit --no-fund && npx playwright install chromium && npx playwright test
 
 test-contract: ## Pact contract tests between products
-	@echo "no contracts yet"; exit 0
+	@echo "no Pact contracts: no other product calls CareLoop, see README Future work"; exit 0
 
 test-mcp: ## Contract tests for every MCP server tool: schemas, scopes, refusals, no personal data (Epic FHIR MCP server today)
 	$(DOTNET) test services/epic-integration/tests/CareLoop.EpicIntegration.Tests/CareLoop.EpicIntegration.Tests.csproj --filter-trait "Category=Mcp" --output Detailed
@@ -63,7 +63,7 @@ ollama-pull: ## Fetch the local embedding model into the ollama volume (docker c
 	docker compose --profile ai exec ollama ollama pull embeddinggemma:300m
 
 chaos: ## Fault injection with Toxiproxy
-	@echo "no chaos suite yet (day 3)"; exit 0
+	@echo "no chaos suite: not built, see README Future work"; exit 0
 
 LOAD_BASE_URL ?= http://readings:8080
 KEY_VAULT ?= kv-careloop-dev-8a56
@@ -127,7 +127,7 @@ load-aks: ## k6 readings ingest run inside the AKS cluster as a Job (needs KUBEC
 	kubectl -n load logs job/k6-readings-ingest | tee artifacts/load/aks-readings-ingest.txt
 
 cluster-up: ## Local kind cluster with Tilt
-	@echo "day 3"; exit 0
+	@echo "no kind cluster: not built, see README Future work"; exit 0
 
 screenshots: test-e2e ## Capture README screenshots from the end-to-end tests (written to .github/readme/08-web-app/)
 	@ls .github/readme/08-web-app/
