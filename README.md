@@ -23,9 +23,9 @@ Status: closed on 14 December 2026 with CareLoop v1 (the core product and the Ep
 | --- | --- | --- | --- |
 | Microsoft Azure | Microsoft's cloud. CareLoop uses one tenant (identity directory) and one subscription (billing boundary) in Central US | AKS cluster for the services, PostgreSQL Flexible Server (one server, a database per service), Service Bus for events, Container Registry for signed images, Key Vault for secrets, Log Analytics and Application Insights for telemetry, a monthly budget with alerts | The C# and Azure pairing healthcare employers ask for; Entra ID, Power Platform and Foundry live in the same cloud |
 | GitHub | Source control, issues, Actions, releases | The repository, one milestone per phase, tickets as issues, CI (guards, build, tests, edge-case table, image scans), the plan and deploy workflows that reach Azure through OIDC with no stored keys, releases with demo videos | GitOps: a merged pull request is the only path to the cluster |
-| Epic on FHIR (open.epic) | Epic's developer programme: a sandbox Epic instance, FHIR R4 APIs, SMART on FHIR app registration, CDS Hooks and test patients | The `CareLoop Clinician` SMART on FHIR app (public client with PKCE), which launches inside the clinician's Epic chart, reads the patient's problems, medications, vitals, labs, allergies, care plan, encounters, goals and referrals, and shows CareLoop's between-visit picture; CDS Hooks cards for care gaps; later, an MCP server wrapping the same reads for CareLoop's agents | Epic is the record system of most large US health systems; a product that cannot live inside Epic does not get used |
+| Epic on FHIR (open.epic) | Epic's developer programme: a sandbox Epic instance, FHIR R4 APIs, SMART on FHIR app registration, CDS Hooks and test patients | The `CareLoop Clinician` SMART on FHIR app (public client with PKCE), which launches inside the clinician's Epic chart, reads the patient's problems, medications, vitals, labs, allergies, care plan, encounters, goals and referrals, and shows CareLoop's between-visit picture; CDS Hooks cards for care gaps; an MCP server wrapping the same reads for CareLoop's agents; a backend services app that reads the sandbox with no sign-in | Epic is the record system of most large US health systems; a product that cannot live inside Epic does not get used |
 | Anthropic (Claude API) | Hosted Claude models | The patient assistant and the lab agents' language steps, every call behind a safety gate and a call card, `inference_geo: "us"` so processing stays in the US | One provider for laptop and cloud; strong instruction following for cited, refuse-when-unsure answers |
-| LangSmith | Tracing and evaluation for agents | Traces of every agent run with identifiers masked, golden-set datasets, experiments before each release, online evaluators on sampled runs | Evaluation gates the release; traces answer "why did it say that" |
+| LangSmith | Tracing and evaluation for agents | Traces of every assistant turn: each retrieval stage and model call with hit counts, token counts and timings, and no prompt or answer text | A trace shows why the assistant said something without storing what was said |
 | Microsoft Power Platform | Low-code apps and automation on Dataverse | The care-team worklist and referral desk as a model-driven app, approvals through Power Automate, data loss prevention policies | Clinicians and care coordinators already work in it; the staff app ships in hours, not weeks |
 | Expo (React Native) | Build and distribution service for React Native apps | The patient app: medicines, reminders, readings, check-ins, case tracker, offline-first on encrypted SQLite | One codebase for iOS and Android; Expo handles signing and over-the-air updates |
 | Docker | Containers | Every service as a multi-stage, non-root image; Compose runs the whole product on a laptop; Testcontainers starts real PostgreSQL and RabbitMQ for tests | The same image runs in tests, locally and on AKS |
@@ -45,7 +45,7 @@ Events carry identifiers only. A service that needs a name or a date of birth as
 
 ## Why each technology
 
-| Choice | Why, in one breath |
+| Choice | Why |
 | --- | --- |
 | .NET 10 minimal APIs, EF Core, Npgsql | The C# and Azure pairing many healthcare employers ask for; minimal APIs keep each service small enough to read in one sitting. |
 | One PostgreSQL database per service | Ownership, not hardware: no service can read another's tables, so boundaries hold under deadline pressure. One server, many databases, until load or compliance says split (ADR 0003). |
@@ -66,10 +66,10 @@ Events carry identifiers only. A service that needs a name or a date of birth as
 | --- | --- |
 | `make test` | Unit tests, and integration tests against real PostgreSQL and RabbitMQ started by Testcontainers. |
 | `make test-edge` | Every edge case by ID. A test named `EC_REC_001_...` carries the trait `Category=EdgeCase`; the report fails if any ID is red. |
-| `make test-e2e` | Playwright for web, Maestro for the mobile app, one journey per demo scenario (day 2). |
-| `make test-contract` | Pact contracts between products. |
-| `make eval` | The assistant's golden set against `evals/thresholds.yaml`; CI blocks a merge below them (day 2). |
-| `make chaos` | Toxiproxy: killed consumers, cut networks, latency, duplicates, clock skew (day 3). |
+| `make test-e2e` | Playwright journeys for the clinician web app in mock mode. A Maestro flow for the patient app is in `apps/mobile/.maestro/` but is not run by `make` yet; `make test-mobile` runs the app's unit tests (red-flag rules, sync queue, conflict rules). |
+| `make test-contract` | Reserved for Pact contracts with ClaimFlow and PharmaTrace; there are none, because neither product calls CareLoop yet. It prints that and passes. |
+| `make eval` | The assistant's 20-item golden set against `evals/thresholds.yaml` with a scripted model, plus the retrieval table (step 11). The Imaging Lab's thresholds are checked by `imaging-lab check-thresholds` (step 13). |
+| `make chaos` | Not built. Toxiproxy fault injection is listed under Future work; the target prints that and passes. |
 | `make load` | k6 against readings ingest (the busiest path), straight at the service because the gateway limits one client to 100 requests a minute; writes the summary to `artifacts/load/`. First result below under Scaling. |
 | `make test-all` | All of the above, as CI runs it. |
 
@@ -79,11 +79,11 @@ A canary patient (`Canary Kipchoge`, MRN `CANARY-0001`) exists only so a test ca
 
 ## Evaluation
 
-The assistant and the lab agents are measured, not trusted. Versioned golden sets in `evals/` hold questions with expected tools, sources and answers, red-team prompts and must-refuse items. Retrieval is scored by recall@k and MRR, answers by faithfulness, relevance and context precision, plus tool-call, refusal and handover correctness, latency and cost per 100 conversations. Plain retrieval, graph expansion and the full corrective pipeline are scored separately so the README can say what each stage adds. The judge model differs from the model judged and is checked against human labels. Results land here from day 2.
+The assistant's golden set (`evals/assistant/golden.jsonl`) holds 20 questions with the expected outcome (answer, refusal, handover or emergency path), the expected sources and the phrases an answer must never contain. `make eval` scores outcome correctness, source recall and must-not-contain, then retrieval recall@3 and MRR for keyword search, hybrid search, hybrid plus graph and the full corrective pipeline, so each stage's gain is visible. It runs with a scripted model, so it tests the pipeline and its rules rather than Claude; the live runs in step 11 cover the real model. The Imaging Lab has its own thresholds in the same file (AUROC, sensitivity, calibration, subgroup gaps, Dice, gate catch and false-alarm rates), checked against `labs/imaging/results/` and reported in step 13. Not built: a judge model scoring faithfulness and relevance against human labels, and cost per 100 conversations.
 
 ## Scaling
 
-Services are stateless behind the gateway; state lives in each service's database and the queues. KEDA scales APIs on HTTP requests and workers on queue length, down to zero when idle. Events partitioned by patient id let consumers run in parallel without losing order. `make load` runs before every release and the numbers (requests per second, p95, error rate, replicas started, the bottleneck found and the fix) are recorded per service. The honest trade-off: microservices add network hops, eventual consistency and more to operate; this build pays that on purpose to show independent scaling, and controls it with the outbox, idempotent handlers, contract tests, tracing and chaos tests.
+Services are stateless behind the gateway; state lives in each service's database and the queues. In dev, KEDA scales readings from one to three replicas on CPU, and the imaging worker from zero to two on the length of its Service Bus queue. Events are partitioned by patient id, so consumers can run in parallel without losing one patient's order. `make load` (on the laptop) and `make load-aks` (as a Job in the cluster) run k6 against readings ingest, the busiest path; the three runs below record requests per second, p95, error rate, replicas started, the bottleneck and what was done about it. The trade-off: microservices add network hops, eventual consistency and more to operate. This build accepts that to scale and deploy each service on its own, and keeps it in check with the outbox, idempotent handlers, tracing and per-service tests.
 
 **First measurement, on the laptop (10 December 2026).** k6 ramped readings ingest from 20 to 300 requests a second for four and a half minutes against the Compose stack on a slow spinning disk.
 
@@ -93,7 +93,7 @@ Services are stateless behind the gateway; state lives in each service's databas
 | p95 latency | 11.6 s (median 0.47 s, minimum 13 ms) |
 | Error rate | 46.9% |
 | Bottleneck | Postgres. Commits took about 2 s on this disk, the readings pool grew until the server's 100 connection slots ran out (error 53300, 4,830 times), and care-coordination's sequential inbox consumer fell to under one message a second with a 6,600-message backlog |
-| Fix | Every service's Npgsql pool is now capped at 20 by default in the shared platform, so one hot service cannot take the slots the other four need; the queue absorbed the spike instead of losing it (no dead letters); the per-patient-ordered consumer stays sequential by design and is the next thing to shard by patient id. The same test runs again on AKS against Azure Database for PostgreSQL in step 12b, where the disk is not the limit |
+| Fix | Every service's Npgsql pool is now capped at 20 by default in the shared platform, so one hot service cannot take the slots the other four need; the queue absorbed the spike instead of losing it (no dead letters); the per-patient-ordered consumer stays sequential by design and was not sharded by patient id. The same test ran again on AKS against Azure Database for PostgreSQL, below, where the disk is not the limit |
 
 ![k6 summary: 57 requests a second, p95 11.6 s, 47% failed, with the Postgres connection-slot error and the two-second COMMIT that explain it](.github/readme/12-compose-e2e/04-k6-baseline.jpg)
 
@@ -105,7 +105,7 @@ Services are stateless behind the gateway; state lives in each service's databas
 | p95 latency | 36 ms (median 9 ms, maximum 6.6 s) |
 | Error rate | 0.03% (14 requests) |
 | Bottleneck | Postgres again, at 60% CPU on one burstable vCPU with 39 connections; the stall is the server's write burst, not the service, whose pod stayed below 15% of its CPU limit |
-| Fix | None yet. The next step is a second readings replica behind KEDA on request rate, which only pays off together with a General Purpose database tier; both are a cost decision recorded on the deploy issue |
+| Fix | No change after this run. A second readings replica only helps with a bigger database tier, and the third run below confirms it |
 
 A first run an hour earlier scored 62 requests a second with a p95 of 8 s, because a merge rebuilt every image and the canary replaced the readings pod mid-test; the deploy workflow now ignores Power Platform and app-only changes so a staff-app commit cannot roll the services.
 
@@ -120,7 +120,7 @@ A first run an hour earlier scored 62 requests a second with a p95 of 8 s, becau
 | p95 latency | 7.9 s (median 8 ms, p90 53 ms, maximum 29.6 s) |
 | Error rate | 0.70% |
 | Bottleneck | Postgres B1ms at 92% CPU on 37 connections during the 300 requests a second stage, against 60% the day before with one replica. Three replicas tripled the concurrent queries on one burstable vCPU, so the autoscaler worked and the result got worse |
-| Fix | Scale the tier that is the limit. The next lever is a General Purpose database tier (a cost decision, not taken on the free trial), then the per-patient consumer sharding; more readings replicas on their own buy nothing, which is now a measured fact rather than a guess |
+| Fix | The limit is the database. A General Purpose tier was not bought on the free trial, and the per-patient consumer was not sharded. This run shows that more readings replicas on their own do not help |
 
 ![KEDA scale-out evidence: the k6 summary beside a timeline of readings pods rising from one to three, with the Postgres CPU reading that explains the slower result](.github/readme/12b-aks-deploy/07-keda-scale-out.jpg)
 
@@ -141,20 +141,36 @@ A first run an hour earlier scored 62 requests a second with a p95 of 8 s, becau
 ```
 services/
   shared/CareLoop.Platform/   health, telemetry, EF Core, messaging, outbox, inbox, log scrubber
-  care-record/                src/, tests/, Dockerfile
-  readings/
-  care-coordination/
+  care-record/                patients, enrolments, medicines, openEHR adapter (src/, tests/, Dockerfile)
+  readings/                   home readings, thresholds, alerts
+  care-coordination/          cases, referrals, worklist
+  epic-integration/           SMART on FHIR, FHIR reads, CDS Hooks, Epic FHIR MCP server, CareLoop Connector
+  assistant/                  patient assistant and the retrieval pipeline
+  imaging/                    Python inference service and worker for the Imaging Lab models
+  biosignals/                 Python service for the Biosignals Lab gate and beat scorer
+  ledger-gateway/             consent, referral and provenance checks, Verified ID fake
 gateway/                      YARP, src/ and tests/, Dockerfile, chart
 templates/careloop-service/   dotnet new template that generates a service, tests, Dockerfile, chart
+apps/
+  mobile/                     patient app, React Native with Expo
+  web/                        clinician SMART on FHIR app and patient journeys, React with Vite, Playwright tests
+  design-tokens/              ink and coral colours, type and spacing shared by both apps
+labs/
+  imaging/                    chest X-ray models, PatchCore gate, results and model card
+  biosignals/                 ECG and PPG processing, abnormal-beat autoencoder, results
+ledger/
+  chaincode/                  consent, referral and AI provenance chaincode in TypeScript
+  network/                    the four-organisation Fabric test network used in CI
+power-platform/               Dataverse solution, the worklist and referral code components, setup scripts
+evals/                        golden sets and thresholds
 deploy/
   charts/<service>/           Helm charts
   argocd/                     app of apps
-infra/                        Terraform: network, aks, postgres, messaging, registry, keyvault, observability, budget
-.github/workflows/            ci, terraform-plan, deploy
+  load/                       the k6 Job for make load-aks
+infra/                        Terraform: network, aks, postgres, messaging, registry, keyvault, imaging, observability, budget
+.github/workflows/            ci, terraform-plan, deploy, destroy, fabric-network
 .github/readme/<section>/     screenshots referenced below
 scripts/                      guards, the edge-case report and the terminal screenshot renderer
-evals/                        golden sets and thresholds (day 2)
-apps/mobile/                  React Native (day 2)
 Makefile                      the same command names in every product
 ```
 
@@ -208,14 +224,14 @@ Developer account created on open.epic, then the `CareLoop Clinician` app regist
 - **Epic's flavour.** Epic exposes many of the same resources under different *contexts* (`Condition (Problems)` versus `Condition (Encounter Diagnosis)`); an app asks for exactly the contexts it needs, which is what the 22 incoming APIs above are. Epic uses its own ids, so a patient's FHIR id is never an MRN; CareLoop stores Epic's id alongside its own.
 - **SMART on FHIR** is how an app gets permission to read FHIR data on behalf of a signed-in user without ever seeing a password. It is OAuth 2.0 with healthcare rules. *EHR launch*: the clinician clicks CareLoop inside Epic, Epic opens the app with a `launch` token and the FHIR base URL; the app reads `/.well-known/smart-configuration` to find the authorise and token endpoints, redirects the browser to Epic's authorise endpoint with its client id, the requested *scopes* and a PKCE challenge; Epic shows consent, redirects back to the registered redirect URI with a code; the app exchanges the code (plus the PKCE verifier) for an access token and the *launch context* (`patient`, `encounter`, `fhirUser`). Scopes are of the form `patient/Observation.read` (data for the launched patient), `user/Patient.read` (whatever this user may see), `openid fhirUser` (who the user is) and `offline_access` (a refresh token). A *public client* like a browser app cannot keep a secret, so PKCE replaces the client secret; that is why no secret exists for this registration. Standalone launch is the same flow without the `launch` token, used for the patient-facing app.
 - **CDS Hooks** is the standard for a record system to *call out* to a decision support service at a moment in the clinician's workflow (a *hook*, such as `patient-view` or `order-select`). Epic sends a small JSON request with the context and optionally *prefetched* FHIR resources; the service answers with *cards* (a summary, a detail, a source, an indicator of info, warning or critical, and optional suggestions or links). CareLoop's care-gap service answers `patient-view` with cards such as "three home blood pressure readings above threshold since the last visit, open case in CareLoop" and a link that SMART-launches the app. Cards never carry patient identifiers beyond what Epic already sent.
-- **open.epic MCP.** Epic also runs a Model Context Protocol server at `https://mcp.open.epic.com` (Streamable HTTP) that returns open.epic documentation: API specifications, interface summaries, tutorials and FAQs. It handles no patient data and gives no guidance; it is a documentation tool for AI clients. It is registered in the coding agent's configuration as `open-epic` so the agent building this repository reads Epic's own specifications instead of guessing. It is distinct from Epic's *Connectors*, which let Epic's AI assistants call outside apps over MCP; CareLoop's Connector is a later section.
+- **open.epic MCP.** Epic also runs a Model Context Protocol server at `https://mcp.open.epic.com` (Streamable HTTP) that returns open.epic documentation: API specifications, interface summaries, tutorials and FAQs. It handles no patient data and gives no guidance; it is a documentation tool for AI clients. It is registered in the coding agent's configuration as `open-epic` so the agent building this repository reads Epic's own specifications instead of guessing. It is distinct from Epic's *Connectors*, which let Epic's AI assistants call outside apps over MCP; CareLoop's own Connector is step 18.
 
 </details>
 
 <details>
 <summary><strong>01. Repository, CI and test harness</strong>: Makefile, guards, edge-case report</summary>
 
-The `Makefile` defines the standard commands; the ones that belong to later days say so and exit cleanly so `make test-all` stays honest. CI runs three jobs in order: guards (gitleaks, forbidden-file check, no AI attribution in commits), build and test with the edge-case table written to the job summary, then image build and vulnerability scan per service. Pre-commit hooks run the same guards on the laptop.
+The `Makefile` defines the standard commands. The few that were never built (`make chaos`, `make test-contract`, `make cluster-up`) print that and exit cleanly, so `make test-all` does not claim tests that do not exist. CI runs three jobs in order: guards (gitleaks, forbidden-file check, no AI attribution in commits), build and test with the edge-case table written to the job summary, then image build and vulnerability scan per service. Pre-commit hooks run the same guards on the laptop.
 
 ![GitHub Actions run 15 on main, all green: guards in 7 seconds, build and test in under two minutes, then four container images built and scanned, 3 minutes 15 seconds in total](.github/readme/01-repo-ci/01-ci-green.jpg)
 
@@ -237,7 +253,7 @@ Principles applied: a pipeline is the executable definition of done; a failing t
 
 **care-record** owns patients, programme enrolments and medicines. MRNs, doses and schedules are value types parsed at the boundary, so the domain never sees a raw string; high-risk medicines (warfarin, tapering doses) come from a rule table; MRN search is a POST so an identifier never appears in a URL; a deceased patient cannot be enrolled or prescribed (409). Events: `PatientRegistered`, `PatientEnrolled`, `MedicinePrescribed`. A deterministic seeder loads five named personas and the canary record, and is safe to run twice.
 
-**readings** ingests home measurements (blood pressure, glucose, weight, heart rate), rejects impossible values with the rule that failed (422), stores UTC plus the device offset, and evaluates clinician thresholds per programme: fixed ranges, a rise-within-days rule (heart failure weight gain of more than 2 kg in 3 days) and a consecutive-readings requirement. One open alert per patient and kind; later breaches attach to it instead of opening another, and a closed alert lets the next breach open a new one. Thresholds are editable over `PUT /v1/thresholds/{programme}/{metric}`. Events: `ReadingRecorded`, `AlertRaised`, `AlertClosed`. A k6 script for the ingest path and a KEDA trigger on the RabbitMQ queue are in place for the day-3 load test.
+**readings** ingests home measurements (blood pressure, glucose, weight, heart rate), rejects impossible values with the rule that failed (422), stores UTC plus the device offset, and evaluates clinician thresholds per programme: fixed ranges, a rise-within-days rule (heart failure weight gain of more than 2 kg in 3 days) and a consecutive-readings requirement. One open alert per patient and kind; later breaches attach to it instead of opening another, and a closed alert lets the next breach open a new one. Thresholds are editable over `PUT /v1/thresholds/{programme}/{metric}`. Events: `ReadingRecorded`, `AlertRaised`, `AlertClosed`. A k6 script for the ingest path and a KEDA trigger on the queue are used by the load tests under Scaling.
 
 **care-coordination** turns alerts and enrolments into cases for the care team: one open case per patient, a priority from a rule table over care tier and alert kind, reasons attached to the case, assignment, acknowledgement and closure with an outcome code, and a worklist sorted by priority. Events: `CaseOpened`, `CaseClosed`.
 
@@ -290,9 +306,15 @@ Principles applied: parse at the boundary and keep the domain typed; make every 
   <img alt="From pull request to cluster. A pull request runs the CI checks (tests and an image scan) and Terraform plan; after the merge a person approves the production environment gate, then the deploy workflow signs in to Azure with OIDC and no stored keys, runs Terraform apply on the Azure resources in Central US, pushes images signed with cosign and with an SBOM attached to Container Registry, and commits the new image tags to the deploy folder in GitHub. Argo CD watches that folder and syncs Azure Kubernetes Service, which pulls the signed images and rolls them out as a canary." src=".github/readme/architecture/03-cicd.png">
 </picture>
 
-Terraform in `infra/` describes the spoke network, an AKS cluster (Free tier control plane, one small node pool, workload identity, the KEDA and Azure Policy add-ons), PostgreSQL Flexible Server (one server, one database and login per service), Service Bus, Container Registry, Key Vault, Log Analytics and a budget with alerts, all in Central US. Two GitHub identities federate through OIDC: one may only plan, one may apply; no cloud key is stored anywhere. The plan workflow comments on pull requests; the deploy workflow applies on merge, builds and signs images, and commits image tags into `deploy/`, where an Argo CD app of apps syncs ingress-nginx, cert-manager, Argo Rollouts and the service charts. Nothing is applied until the Azure trust exists, so the deploy jobs skip cleanly until then.
+Terraform in `infra/` describes the spoke network, an AKS cluster (Free tier control plane, one small node pool, workload identity, the KEDA and Azure Policy add-ons), PostgreSQL Flexible Server (one server, one database and login per service), Service Bus, Container Registry, Key Vault, Log Analytics and a budget with alerts, all in Central US. Two GitHub identities federate through OIDC: one may only plan, one may apply; no cloud key is stored anywhere. The plan workflow comments on pull requests; the deploy workflow applies on merge, builds and signs images, and commits image tags into `deploy/`, where an Argo CD app of apps syncs ingress-nginx, cert-manager, Argo Rollouts and the service charts.
 
-Screenshots of the first plan, the cluster and an Argo CD sync arrive on day 3 when the cluster is created.
+![GitHub Actions run of terraform-plan.yml on pull request 38: the scan job (format, validate, tflint, Checkov) and the plan job both passed, in 39 seconds](.github/readme/03-infra-gitops/01-terraform-plan-run.jpg)
+
+![The plan the workflow posted on pull request 38 as a comment: "Terraform plan (dev): Changes to apply after merge", with the full plan folded under Show plan](.github/readme/03-infra-gitops/02-terraform-plan-comment.jpg)
+
+Checkov runs in report-only mode and still lists ten findings on that run, on the AKS cluster, the imaging storage account and the Machine Learning workspace. Some are real gaps for a dev cluster (no private API server, no authorised IP ranges), some look like false positives (the Azure Policy add-on is on). Clearing them and turning report-only off is listed under Future work.
+
+The cluster this created, its first Argo CD sync and the platform running on it are in step 12b.
 
 </details>
 
@@ -535,14 +557,14 @@ Principles applied: the device is a data store, so it holds the minimum, encrypt
   <img alt="The patient assistant, in order. A patient question first meets the safety gate, which applies rules with no model; a red flag returns the emergency text or a handover with no model call. Safe questions get the care context (no identifiers), then retrieval, which uses EmbeddingGemma vectors through Ollama, the Neo4j guideline graph, and a corrective grade-and-rewrite step. Claude then answers with US-only processing, a second call verifies the answer claim by claim, and the patient gets a cited reply or a handover. Every model call is logged to ai_events with ids and token counts but no text." src=".github/readme/architecture/06-assistant.png">
 </picture>
 
-The `assistant` service answers a patient's question from their own care plan, readings and a small approved corpus, and nothing else. The order of work is the point:
+The `assistant` service answers a patient's question from their own care plan, readings and a small approved corpus, and nothing else. It works in this order:
 
 1. **Safety gate before any model.** Red flags (chest pain, stroke signs, trouble breathing, fainting, self-harm, glucose under 3 or over 25, blood pressure over 180/120) return the emergency text with the configured number and never reach a model. Warfarin, insulin dosing, tapering, missed or extra doses return a handover to the care team. Nineteen gate cases are tested.
 2. **Minimum necessary context.** The model sees the question after identifier scrubbing, the care plan as tagged facts (programmes, medicines, doses, schedules, high-risk flags, alert and case states), recent readings by date, and at most three corpus sections after an injection filter. No name, record number, email, birth date, staff free text or conversation history.
 3. **Answer, then verify.** A second call receives the same sources and the numbered candidate sentences and returns a strict JSON array of booleans. A sentence with no supporting source is removed; an answer with nothing left becomes a handover.
 4. **Every call logged, never the text.** The `ai_events` table keeps ids, role, model, provider, region, token counts, latency, outcome and source tags. Both calls carry `inference_geo: us` and a `max_tokens` cap; the model per role comes from one `ModelFor(role)` function. Audit rows survive a conversation delete.
 
-Claude is called through the official Anthropic C# SDK. Microsoft Agent Framework was evaluated and deferred: there is no tool loop yet, and the per-request governance is simplest on the SDK's own request parameters; the model gateway interface is the seam to add it later.
+Claude is called through the official Anthropic C# SDK. Microsoft Agent Framework was evaluated and deferred: the assistant has no tool loop, and the per-request governance is simplest on the SDK's own request parameters; the model gateway interface is the seam to add it later.
 
 ![Terminal output of the assistant smoke test: one live question answered in five sentences, each cited to the home blood pressure corpus section, with the answer and verify calls both on claude-opus-5-5 in the US region and their token counts and latency](.github/readme/11-assistant/01-live-smoke.jpg)
 
@@ -563,11 +585,13 @@ The second picture is the expansion the graph stage runs for Ruth's persona (hea
 
 ![Neo4j Browser showing the two-hop expansion from the HeartFailure, Weight and Furosemide anchors: 13 relationships reaching the daily weight, when to contact and blood pressure sections](.github/readme/11-assistant/03-graph-expansion-ruth.jpg)
 
-Every stage and every model call is an OpenTelemetry span carrying stage name, hit count, milliseconds, model and token counts under the gen_ai conventions, never prompt or answer text; set `LANGSMITH_API_KEY` and the same spans also reach LangSmith. The LangSmith workspace (US region) now exists, and the smoke runner exports the same spans, so one corrective turn appears there as `retrieval keyword`, `retrieval fusion`, `retrieval grade` with its `chat grade` child, `retrieval rewrite` and the second pass.
+Every stage and every model call is an OpenTelemetry span carrying stage name, hit count, milliseconds, model and token counts under the gen_ai conventions, never prompt or answer text; set `LANGSMITH_API_KEY` and the same spans also reach LangSmith. The LangSmith workspace is in the US region, and the smoke runner exports the same spans, so one corrective turn appears there as `retrieval keyword`, `retrieval fusion`, `retrieval grade` with its `chat grade` child, `retrieval rewrite` and the second pass.
 
-![Ten LangSmith runs from one corrective turn, pulled from the LangSmith API: stage spans and their model-call children with token counts, every run with null inputs and no answer text](.github/readme/11-assistant/05-langsmith-runs.jpg) Locally `make up` now starts Neo4j and `docker compose --profile ai up` adds Ollama (`make ollama-pull` fetches the model).
+![Ten LangSmith runs from one corrective turn, pulled from the LangSmith API: stage spans and their model-call children with token counts, every run with null inputs and no answer text](.github/readme/11-assistant/05-langsmith-runs.jpg)
 
-The live run below is the proof. The first question is the day 2 one; the second, "why does the nurse care about my scales", never says weight, heart failure or furosemide. The keyword and vector stages still find the daily weight section, the graph stage reaches it through Ruth's medicine (cited as `graph: Furosemide -> daily-weight`), the grader passes it in one pass, and the answer ties the guidance to her two most recent weights and the open case. The stage table under each answer is what `ai_events.retrieval_stages` stores: names, hit counts and milliseconds, no text. The vector stage's five seconds is the one-time index build while Ollama loads the model; the second question's graph expansion took 45 ms.
+Locally `make up` starts Neo4j and `docker compose --profile ai up` adds Ollama (`make ollama-pull` fetches the model).
+
+The live run below asks two questions. The first is the one from the earlier smoke test; the second, "why does the nurse care about my scales", never says weight, heart failure or furosemide. The keyword and vector stages still find the daily weight section, the graph stage reaches it through Ruth's medicine (cited as `graph: Furosemide -> daily-weight`), the grader passes it in one pass, and the answer ties the guidance to her two most recent weights and the open case. The stage table under each answer is what `ai_events.retrieval_stages` stores: names, hit counts and milliseconds, no text. The vector stage's five seconds is the one-time index build while Ollama loads the model; the second question's graph expansion took 45 ms.
 
 ![Two live smoke transcripts: each shows the question, the cited answer, a stage table with keyword, vector, graph, fusion and grade hit counts and milliseconds, the grade verdict, and the Grade, Answer and Verify calls on claude-opus-5-5 in the US region with token counts and latency](.github/readme/11-assistant/04-pipeline-smoke.jpg)
 
@@ -580,10 +604,11 @@ The live run below is the proof. The first question is the day 2 one; the second
 | hybrid + graph | 11 | 100 % | 0.85 | 0 |
 | full pipeline (corrective on) | 11 | 100 % | 0.85 | 0 |
 
-Reading it honestly: the graph stage is what lifts recall to 100 % (the four new golden items are the ones that need it); the hashing embedder used offline lowers MRR, which is why the real-embedding smoke above matters; and the corrective step corrected nothing here because the scripted grader always finds an overlap, so its behaviour is proven by unit tests instead (one rewrite and a second pass; two insufficient grades hand over with no answer call; correction switched off). Thresholds for the full configuration are recall@3 90 % and MRR 0.80 in `evals/thresholds.yaml`.
+What the table shows: the graph stage lifts recall to 100 % (the four new golden items are the ones that need it); the hashing embedder used offline lowers MRR, which is why the real-embedding smoke above matters; and the corrective step corrected nothing here because the scripted grader always finds an overlap, so its behaviour is proven by unit tests instead (one rewrite and a second pass; two insufficient grades hand over with no answer call; correction switched off). Thresholds for the full configuration are recall@3 90 % and MRR 0.80 in `evals/thresholds.yaml`.
 
 Tests after this slice: 67 (was 45), including a Neo4j integration test through Testcontainers that loads the graph twice and proves the MERGE loader is idempotent, span tests that assert no prompt text reaches a tag, edge cases EC-AI-005 (insufficient after a rewrite hands over) and EC-AI-006 (graph store down skips the stage and still answers), and one the live run earned: an embedder timeout surfaces as a cancellation exception, which the first version let through and which crashed the turn; the stage is now skipped unless the caller itself cancelled.
- In AKS both are off by default, so the cloud build runs keyword retrieval with the corrective step until a managed Neo4j is approved; ADR 0007 records the choices, and the two new model calls have call cards like the first two.
+
+On AKS both are off by default, so the cloud build runs keyword retrieval with the corrective step, because no managed Neo4j was added; ADR 0007 records the choices, and the two new model calls have call cards like the first two.
 
 </details>
 
@@ -640,7 +665,8 @@ Principles applied: a pipeline you can rerun is worth more than one that worked 
 **Closing the section (11 December).** The assistant reads its Anthropic key from Key Vault through the CSI driver and workload identity, and answered a live chat on the cluster. The OpenTelemetry collector got its own workload identity and mounts the Application Insights connection string the same way, exports traces, metrics and logs with the `azuremonitor` exporter, and deletes `db.query.text` before anything leaves the cluster. Within an hour Application Insights held about 30,000 requests, 190,000 dependencies, 30,000 traces and 6,000 metrics from the five services, most of them from the KEDA load run.
 
 ![Application Insights query output: requests by service and route and dependencies by service and type, all five services present, route templates only](.github/readme/12b-aks-deploy/08-app-insights.jpg)
- `make deploy` runs the deploy workflow by hand and `make destroy` runs a destroy workflow (`terraform destroy` with the same OIDC identity, behind the same approval gate, after typing `destroy-dev`). Sigstore's transparency log returned 500 on three runs in a row; the signing step now retries rather than ship an image whose signature has no log entry. Cost so far for the whole Azure estate, month to date: 3.55 USD (2.89 virtual machines, 0.52 virtual network, 0.12 container registry; Postgres and Service Bus inside their free allowances), under a 150 USD budget alert.
+
+`make deploy` runs the deploy workflow by hand and `make destroy` runs a destroy workflow (`terraform destroy` with the same OIDC identity, behind the same approval gate, after typing `destroy-dev`). Sigstore's transparency log returned 500 on three runs in a row; the signing step now retries rather than ship an image whose signature has no log entry. Cost so far for the whole Azure estate, month to date: 3.55 USD (2.89 virtual machines, 0.52 virtual network, 0.12 container registry; Postgres and Service Bus inside their free allowances), under a 150 USD budget alert.
 
 </details>
 
@@ -909,7 +935,7 @@ Identities come from `cryptogen`, a stand-in for Fabric CA, and the orderer is a
 
 ## Future work
 
-Designed in this repository's plans and not yet built, or built and tested but not yet deployed:
+CareLoop closed on 14 December 2026 with these items designed but not built, or built and tested but not deployed:
 
 - **Biosignals on AKS and into the worklist**: the `biosignals` service runs in Docker Compose; its chart exists but is not in the Argo CD list yet, and a triaged recording does not yet raise a worklist case. MQTT device ingest is not built.
 - **CareLoop Connector with a real Epic context**: the Connector is tested with a mock MCP client and the `X-Epic-Patient-Id` header. Epic's Agent Factory contract (how the patient context and token arrive) is confirmed only from the public documentation, so the header mapping may change once Epic grants test access.
@@ -917,7 +943,11 @@ Designed in this repository's plans and not yet built, or built and tested but n
 - **Fabric in the cluster, Fabric CA and Caliper**: the chaincode runs on a four-organisation network in CI (`make chain-network`). Still to do: Fabric CA in place of `cryptogen`, a three-node Raft orderer, the Fabric Gateway client in `ledger-gateway` (in-memory today), Caliper benchmarks, and the network on AKS.
 - **Foundry Toolbox, and EHRbase, openFHIR, Neo4j and Hermes on AKS**: these run on a laptop only.
 - **Gateway sign-in on AKS and the CareTeam role**: the dev gateway runs with Entra token checks off, so the Epic backend link route is refused there and links are made from inside the cluster. Turning sign-in on needs the gateway's Entra app registration, a `CareTeam` app role assigned to care-team staff, and the web app sending tokens.
-- **Operations hardening**: SLOs with burn-rate alerts, golden-signal dashboards, synthetic monitoring, chaos tests and runbooks.
+- **Operations hardening**: SLOs with burn-rate alerts, golden-signal dashboards, synthetic monitoring and runbooks.
+- **The rest of the test harness**: Toxiproxy chaos tests (`make chaos`), a kind and Tilt local cluster (`make cluster-up`), the Maestro patient-app flow inside `make test-e2e`, and Pact contracts once ClaimFlow or PharmaTrace call CareLoop.
+- **Deeper evaluation**: a judge model for faithfulness and relevance checked against human labels, LangSmith experiments and online evaluators, and cost per 100 conversations.
+- **Database scaling**: a General Purpose PostgreSQL tier and the per-patient consumer sharded by patient id, the two changes the load tests point to.
+- **Checkov clean-up**: triage the ten findings on the plan run (step 03), fix the real ones, suppress the false positives with a reason, and turn report-only off.
 
 ## Branches and releases
 
